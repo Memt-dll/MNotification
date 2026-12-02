@@ -51,6 +51,8 @@ public sealed class AppHost
     public AudioService Audio { get; }
     public KeepAwakeService KeepAwake { get; } = new();
     public AirplaneService Airplane { get; } = new();
+    public UsbService Usb { get; } = new();
+    public DownloadService Downloads { get; }
     private readonly GlobalHotkey _micHotkey = new(GlobalHotkey.MOD_CONTROL | GlobalHotkey.MOD_ALT, 0x4D /* M */);
     private readonly DispatcherTimer _weatherTimer;
     private string _weatherKey = "";
@@ -73,6 +75,7 @@ public sealed class AppHost
         Calendar = new CalendarService(Settings);
         Clipboard = new ClipboardService(Settings);
         Audio = new AudioService(ui);
+        Downloads = new DownloadService(ui);
         _weatherTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(30) };
         _weatherTimer.Tick += async (_, _) => await Weather.RefreshAsync();
 
@@ -92,11 +95,14 @@ public sealed class AppHost
         SystemEvents.DisplaySettingsChanged += (_, _) => _ui.InvokeAsync(() => RebuildWindows(force: true));
 
         _hotkey.Triggered += () => _ui.InvokeAsync(ToggleHidden);
+        // Kanca UI thread'inde çalışır; çentiği kancanın içinde güncellememek için sıraya alınır
+        _hotkey.LockKeyToggled += (vk, on) => _ui.InvokeAsync(() => ShowLockKey(vk, on));
         ApplyHotkey();
 
         _tray = new TrayIcon("M#Pro");
         _tray.LeftClick += OpenSettings;
         _tray.RightClick += ShowMenu;
+        _tray.DeviceChanged += Usb.Handle;
         UpdateTooltip();
 
         RebuildWindows(force: true);
@@ -160,6 +166,26 @@ public sealed class AppHost
             Click = e.JoinUrl.Length > 0 ? () => OpenUrl(e.JoinUrl) : null
         }, urgent: true);
 
+        // USB bellek / harici disk
+        Usb.Arrived += (root, label, free) =>
+        {
+            string drive = root.TrimEnd('\\');
+            string text = free >= 0 ? L("{0} · {1} boş", drive, UsbService.Size(free)) : drive;
+            Peek(new PeekItem(label.Length > 0 ? label : L("USB sürücü takıldı"), text + " · " + L("açmak için tıklayın"),
+                "", null) { Click = () => OpenUrl(root) });
+        };
+        Usb.Removed += root =>
+            Peek(new PeekItem(L("USB sürücü çıkarıldı"), root.TrimEnd('\\'), "", null));
+
+        // İndirmeler: çentikte gösterilir ve dosya rafına eklenir (raftan sürükleyip bırakılabilir)
+        Downloads.Completed += path =>
+        {
+            Shelf.Add(new[] { path });
+            var icon = Shelf.Items.FirstOrDefault(i => string.Equals(i.Path, path, StringComparison.OrdinalIgnoreCase))?.Icon;
+            Peek(new PeekItem(L("İndirme tamamlandı"), System.IO.Path.GetFileName(path) + " · " + L("rafa eklendi"),
+                "", icon) { Click = () => ShowInFolder(path) });
+        };
+
         // Mikrofon kısayolu (Ctrl + Alt + M)
         _micHotkey.Pressed += ToggleMic;
 
@@ -173,6 +199,8 @@ public sealed class AppHost
         Audio.Start();
         _micHotkey.SetEnabled(Settings.MicHotkey);
         Clipboard.SetEnabled(Settings.ClipboardHistory);
+        Usb.Enabled = Settings.UsbAlerts;
+        Downloads.SetEnabled(Settings.DownloadAlerts && !Demo.On);
         await Media.StartAsync();
         _ = Calendar.StartAsync();
 
@@ -245,6 +273,17 @@ public sealed class AppHost
     public static void OpenUrl(string url)
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception ex) { App.LogError(ex); }
+    }
+
+    /// <summary>Dosyanın bulunduğu klasörü, dosya seçili olarak açar.</summary>
+    public static void ShowInFolder(string path)
+    {
+        try
+        {
+            if (!System.IO.File.Exists(path)) { OpenUrl(System.IO.Path.GetDirectoryName(path) ?? path); return; }
+            System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"");
+        }
         catch (Exception ex) { App.LogError(ex); }
     }
 
@@ -345,6 +384,8 @@ public sealed class AppHost
         Privacy.SetEnabled(Settings.ShowPrivacyDots);
         Clipboard.SetEnabled(Settings.ClipboardHistory);
         _micHotkey.SetEnabled(Settings.MicHotkey);
+        Usb.Enabled = Settings.UsbAlerts;
+        Downloads.SetEnabled(Settings.DownloadAlerts && !Demo.On);
         if (Settings.AutoUpdate && !Updates.IsStoreVersion && !_updateTimer.IsEnabled) _updateTimer.Start();
 
         // Hava durumu: açıldıysa ya da konum değiştiyse hemen yenile
@@ -368,7 +409,18 @@ public sealed class AppHost
 
     private void ApplyHotkey()
     {
-        if (Settings.HotkeyEnabled) _hotkey.Start(); else _hotkey.Stop();
+        _hotkey.CtrlWinEnabled = Settings.HotkeyEnabled;
+        _hotkey.LockKeysEnabled = Settings.ShowLockKeys;
+        _hotkey.Apply();
+    }
+
+    private void ShowLockKey(int vk, bool on)
+    {
+        bool caps = vk == CtrlWinHook.VK_CAPITAL;
+        string text = caps
+            ? (on ? L("Açık · BÜYÜK HARF") : L("Kapalı · küçük harf"))
+            : (on ? L("Açık · sayı tuşları") : L("Kapalı · ok tuşları"));
+        ShowOsd(new PeekItem(caps ? "Caps Lock" : "Num Lock", text, "", null));
     }
 
     private void UpdateTooltip() => _tray?.SetTooltip("M#Pro"
@@ -467,6 +519,7 @@ public sealed class AppHost
         Brightness.Dispose();
         Clipboard.Dispose();
         Audio.Dispose();
+        Downloads.Dispose();
         _micHotkey.Dispose();
         if (KeepAwake.Active) KeepAwake.Stop();
     }

@@ -71,8 +71,20 @@ public sealed class MediaService
     // ------------------------------------------------------------------ oturum seçimi
 
     /// <summary>
-    /// Çalan bir oturum varsa onu seçer (Windows'un "geçerli" saydığı oturum bazen durdurulmuş
-    /// başka bir uygulamada takılı kalır; YouTube'un görünmemesinin sebebi buydu).
+    /// Takip edilen uygulamanın oturumu kaybolursa başka bir uygulamaya geçmeden önce beklenecek süre.
+    /// Chrome / Edge (YouTube Music vb.) şarkı değişince sekmenin oturumunu kapatıp yenisini açar;
+    /// bu kısa boşlukta duraklatılmış Spotify'a atlayıp geri dönmemek için.
+    /// </summary>
+    private static readonly TimeSpan LostGrace = TimeSpan.FromSeconds(4);
+    private DateTime _lostAt = DateTime.MinValue;
+
+    /// <summary>
+    /// Hangi oturumun gösterileceğini seçer. Sıra:
+    /// 1) Takip edilen uygulama çalıyorsa o (aynı uygulamanın yeni oturumu dahil),
+    /// 2) çalan başka bir uygulama (önce Windows'un "geçerli" saydığı; o bazen durdurulmuş
+    ///    bir uygulamada takılı kalır, YouTube'un görünmemesinin sebebi buydu),
+    /// 3) hiçbir şey çalmıyorsa takip edilen uygulama (duraklatılmış hâliyle) kalır,
+    /// 4) takip edilen uygulama tamamen kaybolduysa birkaç saniye beklenir, sonra Windows'un seçtiğine geçilir.
     /// </summary>
     private GlobalSystemMediaTransportControlsSession? Choose()
     {
@@ -81,20 +93,59 @@ public sealed class MediaService
         try { all = _manager.GetSessions(); }
         catch { return _session; }
 
-        bool currentAlive = _session != null && all.Any(x =>
-            ReferenceEquals(x, _session) || x.SourceAppUserModelId == _session.SourceAppUserModelId);
+        // Takip edilen uygulamanın oturumları (Chrome şarkı değişince aynı kimlikle yeni oturum açar)
+        string app = SafeAppId(_session);
+        var sameApp = app.Length == 0 ? new List<GlobalSystemMediaTransportControlsSession>()
+            : all.Where(x => SafeAppId(x) == app).ToList();
+        var current = sameApp.FirstOrDefault(x => ReferenceEquals(x, _session))
+                      ?? sameApp.FirstOrDefault(IsPlayingSession)
+                      ?? sameApp.FirstOrDefault();
+        if (current != null) _lostAt = DateTime.MinValue;
 
-        if (currentAlive && IsPlayingSession(_session!)) return _session;
+        if (current != null && IsPlayingSession(current)) return current;
 
         GlobalSystemMediaTransportControlsSession? system = null;
         try { system = _manager.GetCurrentSession(); } catch { }
-        if (system != null && IsPlayingSession(system)) return currentAlive && Same(system, _session) ? _session : system;
+        if (system != null && IsPlayingSession(system)) return system;
 
         foreach (var s in all)
             if (IsPlayingSession(s)) return s;
 
-        if (currentAlive) return _session;
+        // Hiçbir şey çalmıyor: duraklatılmış olsa da takip edilen uygulamada kal
+        if (current != null) return current;
+
+        // Takip edilen uygulama kayboldu: yenisi gelebilir, kısa bir süre eldeki bilgiyi göstermeye devam et
+        if (_session != null)
+        {
+            if (_lostAt == DateTime.MinValue) _lostAt = DateTime.UtcNow;
+            if (DateTime.UtcNow - _lostAt < LostGrace)
+            {
+                ScheduleRecheck();
+                return _session;
+            }
+            _lostAt = DateTime.MinValue;
+        }
         return system ?? all.FirstOrDefault();
+    }
+
+    private static string SafeAppId(GlobalSystemMediaTransportControlsSession? s)
+    {
+        if (s == null) return "";
+        try { return s.SourceAppUserModelId ?? ""; }
+        catch { return ""; }
+    }
+
+    private DispatcherTimer? _recheck;
+
+    /// <summary>Bekleme süresi dolunca bir kez daha seç (o arada oturum olayı gelmezse diye).</summary>
+    private void ScheduleRecheck()
+    {
+        if (_recheck == null)
+        {
+            _recheck = new DispatcherTimer(DispatcherPriority.Background) { Interval = LostGrace + TimeSpan.FromMilliseconds(200) };
+            _recheck.Tick += (_, _) => { _recheck.Stop(); PickSession(); };
+        }
+        if (!_recheck.IsEnabled) _recheck.Start();
     }
 
     private static bool Same(GlobalSystemMediaTransportControlsSession? a, GlobalSystemMediaTransportControlsSession? b)

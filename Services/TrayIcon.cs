@@ -64,6 +64,8 @@ internal sealed class TrayIcon : IDisposable
 
     public event Action? LeftClick;
     public event Action? RightClick;
+    /// <summary>WM_DEVICECHANGE (ör. USB bellek takıldı): (wParam, lParam). Görünmez pencere bu yayını zaten alır.</summary>
+    public event Action<IntPtr, IntPtr>? DeviceChanged;
 
     public TrayIcon(string tip)
     {
@@ -122,6 +124,10 @@ internal sealed class TrayIcon : IDisposable
             if (ev == WM_LBUTTONUP) LeftClick?.Invoke();
             else if (ev == WM_RBUTTONUP) RightClick?.Invoke();
             handled = true;
+        }
+        else if (msg == 0x0219) // WM_DEVICECHANGE
+        {
+            DeviceChanged?.Invoke(wParam, lParam);
         }
         else if (msg == _taskbarCreated)
         {

@@ -176,6 +176,17 @@ public static partial class Loc
         ["Pil %{0}"] = "Battery {0}%",
         ["Pil azaldı"] = "Battery low",
         ["%{0} kaldı · şarj aletini takın"] = "{0}% left · plug in the charger",
+        ["Bağlı · %{0}"] = "Connected · {0}%",
+        ["Açık · BÜYÜK HARF"] = "On · UPPERCASE",
+        ["Kapalı · küçük harf"] = "Off · lowercase",
+        ["Açık · sayı tuşları"] = "On · number keys",
+        ["Kapalı · ok tuşları"] = "Off · arrow keys",
+        ["USB sürücü takıldı"] = "USB drive connected",
+        ["USB sürücü çıkarıldı"] = "USB drive removed",
+        ["{0} · {1} boş"] = "{0} · {1} free",
+        ["açmak için tıklayın"] = "click to open",
+        ["İndirme tamamlandı"] = "Download complete",
+        ["rafa eklendi"] = "added to shelf",
         ["Mikrofon kullanımda"] = "Microphone in use",
         ["Kamera kullanımda"] = "Camera in use",
 
@@ -279,6 +290,14 @@ public static partial class Loc
         ["Ses ve parlaklık"] = "Volume and brightness",
         ["Ses ya da ekran parlaklığı değişince çentikte düzey çubuğu gösterilir"] = "Shows a level bar in the notch when volume or brightness changes",
         ["Pil"] = "Battery",
+        ["Caps Lock ve Num Lock"] = "Caps Lock and Num Lock",
+        ["Tuşa basınca açık mı kapalı mı olduğunu çentikte gösterir"] = "Shows in the notch whether it's on or off when you press the key",
+        ["USB sürücüler"] = "USB drives",
+        ["USB bellek ya da harici disk takılınca / çıkarılınca uyarır, tıklayınca açar"] =
+            "Alerts when a USB stick or external disk is plugged in / removed; click to open it",
+        ["İndirmeler"] = "Downloads",
+        ["İndirilenler klasörüne dosya inince gösterir ve dosya rafına ekler"] =
+            "Shows new files in your Downloads folder and adds them to the file shelf",
         ["Şarj aleti takılınca / çıkarılınca ve pil %20 ile %10'a düşünce uyarır"] =
             "Alerts when the charger is plugged in or out, and at 20% and 10% battery",
         ["Mikrofon ve kamera"] = "Microphone and camera",

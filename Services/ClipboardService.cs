@@ -139,7 +139,7 @@ public sealed class ShelfService
     private static extern IntPtr SHGetFileInfo(string path, uint attr, ref SHFILEINFO info, uint size, uint flags);
     [DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr h);
 
-    private static ImageSource? FileIcon(string path)
+    internal static ImageSource? FileIcon(string path)
     {
         try
         {

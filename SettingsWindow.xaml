@@ -868,6 +868,36 @@
 
                                 <Border Style="{StaticResource Divider}"/>
 
+                                <CheckBox x:Name="LockKeysToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
+                                    <StackPanel>
+                                        <TextBlock Text="Caps Lock ve Num Lock" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Tuşa basınca açık mı kapalı mı olduğunu çentikte gösterir"
+                                                   Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <CheckBox x:Name="UsbToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
+                                    <StackPanel>
+                                        <TextBlock Text="USB sürücüler" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="USB bellek ya da harici disk takılınca / çıkarılınca uyarır, tıklayınca açar"
+                                                   Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <CheckBox x:Name="DownloadToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
+                                    <StackPanel>
+                                        <TextBlock Text="İndirmeler" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="İndirilenler klasörüne dosya inince gösterir ve dosya rafına ekler"
+                                                   Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <Border Style="{StaticResource Divider}"/>
+
                                 <CheckBox x:Name="PrivacyToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
                                     <StackPanel>
                                         <TextBlock Text="Mikrofon ve kamera" Style="{StaticResource RowTitle}"/>

@@ -34,7 +34,10 @@ Kaldırmak için: **Ayarlar › Uygulamalar › M#Pro › Kaldır**.
 - **İleri / geri sarma:** İlerleme çubuğuna tıklayın ya da sürükleyin; fare tekerleğiyle ±10 saniye.
 - **Birden fazla ekran:** Çentik ana ekranda, seçilen bir ekranda ya da tüm ekranlarda gösterilebilir. Servisler tek kez çalışır, her ekran yalnızca hafif bir pencere ekler.
 - **Otomatik güncelleme:** GitHub'a her push'tan sonra yeni sürüm derlenir; kurulu uygulamalar saatte bir denetleyip kendini sessizce günceller ve yeniden açılır (kurulum ekranı çıkmaz). Ayarlardan kapatılabilir, "Şimdi denetle" / "Güncelle" ile elle de yapılabilir.
-- **Bluetooth:** Eşleştirilmiş cihazlar ve bağlantı durumu. Bir cihaz bağlanınca veya bağlantısı kopunca çentikte kısa bir bildirim çıkar.
+- **Bluetooth:** Eşleştirilmiş cihazlar ve bağlantı durumu. Bir cihaz bağlanınca veya bağlantısı kopunca çentikte kısa bir bildirim çıkar. Kulaklık gibi pil bilgisi veren cihazların pil yüzdesi de görünür (sekme açılınca bir kez okunur).
+- **Caps Lock / Num Lock:** Tuşa basınca açık mı kapalı mı olduğu çentikte görünür.
+- **USB sürücüler:** USB bellek ya da harici disk takılınca çentikte adı ve boş alanı görünür, tıklayınca açılır. Çıkarılınca da haber verir.
+- **İndirmeler:** İndirilenler klasörüne bir dosya inince çentikte görünür ve dosya rafına eklenir. Tıklayınca klasörde gösterir.
 - **Bildirimler:** Windows bildirimleri çentikte kısa süre görünür ve listede birikir.
 - **Gizleme:** `Ctrl` + `Win` tuşlarına birlikte basıp bırakınca çentik yukarı kayarak gizlenir. Gizliyken fareyi ekranın üst kenarına götürünce aşağı iner. Bildirimler gizliyken de görünür.
 - **Sistem tepsisi:** Saatin yanındaki M#Pro ikonuna tıklayınca ayarlar açılır, sağ tıkla menü çıkar (çentiğe sağ tıklamak da aynı menüyü açar).

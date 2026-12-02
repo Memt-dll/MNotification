@@ -55,6 +55,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _lyricsTimer;
     private readonly DispatcherTimer _controlTimer;
     private bool _statsOn;
+    private bool _btOpen;
     // Raftan dışarı sürükleme
     private Point _dragStart;
     private bool _draggingOut;
@@ -801,6 +802,11 @@ public partial class MainWindow : Window
             _statsOn = stats;
             if (stats) _host.Stats.Acquire(); else _host.Stats.Release();
         }
+
+        // Kulaklık pil yüzdesi: sekme her açılışta bir kez okunur (arka planda yoklama yok)
+        bool bt = open && TabBt.IsChecked == true;
+        if (bt && !_btOpen) _ = _host.Bluetooth.RefreshBatteryAsync();
+        _btOpen = bt;
 
         bool control = open && TabControl.IsChecked == true;
         if (control && !_controlTimer.IsEnabled)

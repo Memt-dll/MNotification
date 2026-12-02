@@ -16,11 +16,23 @@ public sealed class BtDevice : INotifyPropertyChanged
 
     internal readonly HashSet<string> Ids = new();
     internal readonly HashSet<string> ConnectedIds = new();
+    /// <summary>Windows'taki aygıt kapsayıcıları: pil bilgisi bu kimlikle eşleştirilir.</summary>
+    internal readonly HashSet<Guid> Containers = new();
 
     public string Name { get; init; } = "";
     public string Glyph { get; set; } = "";
     public bool IsConnected => ConnectedIds.Count > 0;
-    public string StatusText => IsConnected ? L("Bağlı") : L("Bağlı değil");
+    /// <summary>Pil yüzdesi (cihaz bildiriyorsa; yalnızca Bluetooth sekmesi açılınca okunur).</summary>
+    public int? Battery { get; internal set; }
+    public string StatusText => !IsConnected ? L("Bağlı değil")
+        : Battery is int b ? L("Bağlı · %{0}", b) : L("Bağlı");
+    public string BatteryGlyph => Battery is int b ? PowerService.Glyph(b, false) : "";
+    public System.Windows.Visibility BatteryVisibility =>
+        IsConnected && Battery != null ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+    public Brush BatteryBrush => Battery is <= 20 ? LowBattery : NormalBattery;
+
+    private static readonly Brush LowBattery = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x5E)));
+    private static readonly Brush NormalBattery = Freeze(new SolidColorBrush(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)));
     public Brush StatusBrush => IsConnected ? Green : Gray;
     public Brush IconBrush => IsConnected ? AccentIcon : IdleIcon;
 
@@ -39,6 +51,10 @@ public sealed class BluetoothService
 {
     private const string ConnProp = "System.Devices.Aep.IsConnected";
     private const string CodProp = "System.Devices.Aep.Bluetooth.Cod.Major";
+    private const string AepContainerProp = "System.Devices.Aep.ContainerId";
+    /// <summary>DEVPKEY_Bluetooth_Battery: Windows Ayarlar'daki pil yüzdesi (kulaklığın el serbest aygıtında durur).</summary>
+    private const string BatteryProp = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
+    private bool _batteryBusy;
 
     private readonly Dispatcher _ui;
     private readonly Dictionary<string, BtDevice> _byId = new();
@@ -71,7 +87,7 @@ public sealed class BluetoothService
 
     private void AddWatcher(string selector)
     {
-        var w = DeviceInformation.CreateWatcher(selector, new[] { ConnProp, CodProp },
+        var w = DeviceInformation.CreateWatcher(selector, new[] { ConnProp, CodProp, AepContainerProp },
             DeviceInformationKind.AssociationEndpoint);
         w.Added += (_, d) => _ui.InvokeAsync(() => OnAdded(d));
         w.Updated += (_, u) => _ui.InvokeAsync(() => OnUpdated(u));
@@ -96,6 +112,8 @@ public sealed class BluetoothService
         }
         dev.Ids.Add(d.Id);
         _byId[d.Id] = dev;
+        if (d.Properties.TryGetValue(AepContainerProp, out var c) && c is Guid g && g != Guid.Empty)
+            dev.Containers.Add(g);
 
         bool connected = d.Properties.TryGetValue(ConnProp, out var v) && v is true;
         SetConnected(dev, d.Id, connected);
@@ -121,6 +139,7 @@ public sealed class BluetoothService
     {
         bool before = dev.IsConnected;
         if (connected) dev.ConnectedIds.Add(id); else dev.ConnectedIds.Remove(id);
+        if (!dev.IsConnected) dev.Battery = null;
         dev.Notify();
 
         if (before == dev.IsConnected) return;
@@ -131,6 +150,48 @@ public sealed class BluetoothService
         else if (!dev.IsConnected && idx >= 0 && idx < Devices.Count - 1) Devices.Move(idx, Devices.Count - 1);
 
         if (Ready) ConnectionChanged?.Invoke(dev);
+    }
+
+    /// <summary>
+    /// Bağlı cihazların pil yüzdesini okur. Arka planda hiçbir şey çalışmaz:
+    /// yalnızca Bluetooth sekmesi açılınca, her bağlı cihaz için tek bir küçük sorgu yapılır.
+    /// </summary>
+    public async Task RefreshBatteryAsync()
+    {
+        if (Demo.On)
+        {
+            var airpods = Devices.FirstOrDefault(d => d.IsConnected && d.Name.StartsWith("AirPods"));
+            if (airpods != null) { airpods.Battery = 80; airpods.Notify(); }
+            return;
+        }
+        if (_batteryBusy) return;
+        _batteryBusy = true;
+        try
+        {
+            foreach (var dev in Devices.Where(d => d.IsConnected && d.Containers.Count > 0).ToList())
+            {
+                int? level = null;
+                foreach (var container in dev.Containers.ToList())
+                {
+                    var nodes = await DeviceInformation.FindAllAsync($"System.Devices.ContainerId:=\"{{{container}}}\"",
+                        new[] { BatteryProp }, DeviceInformationKind.Device);
+                    foreach (var n in nodes)
+                    {
+                        if (n.Properties.TryGetValue(BatteryProp, out var v) && v != null)
+                        {
+                            int pct = Convert.ToInt32(v);
+                            if (pct is >= 0 and <= 100) { level = pct; break; }
+                        }
+                    }
+                    if (level != null) break;
+                }
+                if (dev.Battery == level) continue;
+                dev.Battery = dev.IsConnected ? level : null;
+                dev.Notify();
+            }
+        }
+        catch (Exception ex) { App.LogError(ex); }
+        finally { _batteryBusy = false; }
     }
 
     private static string GuessGlyph(DeviceInformation d)

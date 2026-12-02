@@ -222,6 +222,9 @@ public partial class SettingsWindow : Window
         LangEnBtn.IsChecked = _settings.Language == "en";
         OsdToggle.IsChecked = _settings.ShowOsd;
         BatteryToggle.IsChecked = _settings.ShowBattery;
+        LockKeysToggle.IsChecked = _settings.ShowLockKeys;
+        UsbToggle.IsChecked = _settings.UsbAlerts;
+        DownloadToggle.IsChecked = _settings.DownloadAlerts;
         PrivacyToggle.IsChecked = _settings.ShowPrivacyDots;
         CalendarToggle.IsChecked = _settings.CalendarReminders;
         LyricsToggle.IsChecked = _settings.LyricsEnabled;
@@ -336,6 +339,9 @@ public partial class SettingsWindow : Window
         else if (sender == ClockToggle) _settings.ShowClock = ClockToggle.IsChecked == true;
         else if (sender == OsdToggle) _settings.ShowOsd = OsdToggle.IsChecked == true;
         else if (sender == BatteryToggle) _settings.ShowBattery = BatteryToggle.IsChecked == true;
+        else if (sender == LockKeysToggle) _settings.ShowLockKeys = LockKeysToggle.IsChecked == true;
+        else if (sender == UsbToggle) _settings.UsbAlerts = UsbToggle.IsChecked == true;
+        else if (sender == DownloadToggle) _settings.DownloadAlerts = DownloadToggle.IsChecked == true;
         else if (sender == PrivacyToggle) _settings.ShowPrivacyDots = PrivacyToggle.IsChecked == true;
         else if (sender == CalendarToggle) _settings.CalendarReminders = CalendarToggle.IsChecked == true;
         else if (sender == LyricsToggle) _settings.LyricsEnabled = LyricsToggle.IsChecked == true;

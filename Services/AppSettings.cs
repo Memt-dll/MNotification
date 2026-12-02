@@ -42,6 +42,12 @@ public sealed class AppSettings
     public bool ShowOsd { get; set; } = true;
     /// <summary>Şarj aleti takılınca / çıkınca ve pil azalınca çentikte uyarı.</summary>
     public bool ShowBattery { get; set; } = true;
+    /// <summary>Caps Lock / Num Lock basılınca çentikte durumunu göster.</summary>
+    public bool ShowLockKeys { get; set; } = true;
+    /// <summary>USB bellek / harici disk takılınca ve çıkarılınca çentikte uyarı.</summary>
+    public bool UsbAlerts { get; set; } = true;
+    /// <summary>İndirilenler klasörüne yeni dosya gelince çentikte göster ve dosya rafına ekle.</summary>
+    public bool DownloadAlerts { get; set; } = true;
     /// <summary>Mikrofon / kamera kullanılırken çentikte renkli nokta.</summary>
     public bool ShowPrivacyDots { get; set; } = true;
     /// <summary>Yaklaşan takvim etkinliğinden 5 dakika önce uyarı.</summary>
@@ -186,6 +192,9 @@ public sealed class AppSettings
         HiddenTabs = d.HiddenTabs;
         ShowOsd = d.ShowOsd;
         ShowBattery = d.ShowBattery;
+        ShowLockKeys = d.ShowLockKeys;
+        UsbAlerts = d.UsbAlerts;
+        DownloadAlerts = d.DownloadAlerts;
         ShowPrivacyDots = d.ShowPrivacyDots;
         CalendarReminders = d.CalendarReminders;
         ClipboardHistory = d.ClipboardHistory;
