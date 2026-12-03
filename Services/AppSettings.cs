@@ -60,6 +60,24 @@ public sealed class AppSettings
     public bool LyricsEnabled { get; set; } = true;
     /// <summary>Çentikte açılır bildirimi gösterilmeyen uygulamalar (bildirimleri yine listede birikir).</summary>
     public List<string> MutedApps { get; set; } = new();
+    /// <summary>Açıkken yalnızca <see cref="AllowedApps"/> listesindeki uygulamaların bildirimleri alınır; diğerleri tamamen yok sayılır.</summary>
+    public bool NotifAllowListEnabled { get; set; }
+    /// <summary>Bildirim gelebilecek uygulamalar (<see cref="NotifAllowListEnabled"/> açıkken).</summary>
+    public List<string> AllowedApps { get; set; } = new();
+    /// <summary>Şimdiye kadar bildirim gönderen uygulamalar: izin listesinde seçenek olarak gösterilir.</summary>
+    public List<string> KnownNotifApps { get; set; } = new();
+
+    /// <summary>Bu uygulamanın bildirimi alınmalı mı (izin listesine göre).</summary>
+    public bool IsNotifAllowed(string app) =>
+        !NotifAllowListEnabled || AllowedApps.Contains(app, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Bildirim gönderen uygulamayı bilinenler listesine ekler; yeni ise true.</summary>
+    public bool RememberNotifApp(string app)
+    {
+        if (string.IsNullOrWhiteSpace(app) || KnownNotifApps.Contains(app, StringComparer.OrdinalIgnoreCase)) return false;
+        KnownNotifApps.Add(app);
+        return true;
+    }
     /// <summary>Zamanlayıcı: Pomodoro odak / mola süresi (dakika).</summary>
     public int PomodoroFocus { get; set; } = 25;
     public int PomodoroBreak { get; set; } = 5;
@@ -136,6 +154,10 @@ public sealed class AppSettings
             if (!TabOrder.Contains(t)) TabOrder.Insert(Math.Min(i, TabOrder.Count), t);
         HiddenTabs = (HiddenTabs ?? new()).Where(AllTabs.Contains).Distinct().ToList();
         MutedApps = (MutedApps ?? new()).Where(a => !string.IsNullOrWhiteSpace(a)).Distinct().ToList();
+        AllowedApps = (AllowedApps ?? new()).Where(a => !string.IsNullOrWhiteSpace(a))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        KnownNotifApps = (KnownNotifApps ?? new()).Concat(AllowedApps).Where(a => !string.IsNullOrWhiteSpace(a))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         PomodoroFocus = Math.Clamp(PomodoroFocus, 1, 120);
         PomodoroBreak = Math.Clamp(PomodoroBreak, 1, 60);
     }
@@ -201,6 +223,9 @@ public sealed class AppSettings
         MicHotkey = d.MicHotkey;
         LyricsEnabled = d.LyricsEnabled;
         MutedApps = d.MutedApps;
+        NotifAllowListEnabled = d.NotifAllowListEnabled;
+        AllowedApps = d.AllowedApps;
+        // Bilinen uygulamalar sıfırlanmaz: listede seçenek olarak kalmaları için
         PomodoroFocus = d.PomodoroFocus;
         PomodoroBreak = d.PomodoroBreak;
         // Dil sıfırlanmaz: yeniden başlatma gerektirir

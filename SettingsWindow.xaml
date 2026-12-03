@@ -918,6 +918,27 @@
                             </StackPanel>
                         </Border>
 
+                        <TextBlock Text="Bildirim gelebilecek uygulamalar" Style="{StaticResource GroupTitle}" Margin="4,10,0,8"/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <CheckBox x:Name="AllowListToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
+                                    <StackPanel>
+                                        <TextBlock Text="Yalnızca seçtiğim uygulamalar" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Açıkken yalnızca aşağıda işaretli uygulamaların bildirimleri gelir; diğerleri tamamen yok sayılır"
+                                                   Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <StackPanel x:Name="AllowedBox" Margin="0,8">
+                                    <TextBlock x:Name="AllowedEmpty" Style="{StaticResource RowDesc}" Margin="0,4"
+                                               Text="Henüz bildirim gönderen uygulama yok. Bir uygulama bildirim gönderince burada listelenir"/>
+                                    <StackPanel x:Name="AllowedList"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
                         <TextBlock Text="Sessize alınan uygulamalar" Style="{StaticResource GroupTitle}" Margin="4,10,0,8"/>
                         <Border Style="{StaticResource Card}">
                             <StackPanel Margin="0,8">

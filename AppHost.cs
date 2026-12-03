@@ -112,8 +112,15 @@ public sealed class AppHost
                 "", Media.Art));
         Bluetooth.ConnectionChanged += d =>
             Peek(new PeekItem(d.Name, d.IsConnected ? L("Bağlandı") : L("Bağlantı kesildi"), d.Glyph, null));
+        Notifications.AppSeen += app => _ui.InvokeAsync(() =>
+        {
+            if (Settings.RememberNotifApp(app)) Settings.Save();
+        });
         Notifications.Received += n => _ui.InvokeAsync(() =>
         {
+            if (Settings.RememberNotifApp(n.App)) Settings.Save();
+            // İzin listesi açıksa seçilmeyen uygulamaların bildirimleri tamamen yok sayılır
+            if (!Settings.IsNotifAllowed(n.App)) return;
             NotifItems.Insert(0, n);
             while (NotifItems.Count > 20) NotifItems.RemoveAt(NotifItems.Count - 1);
             Unread++;

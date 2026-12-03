@@ -207,6 +207,7 @@ public partial class SettingsWindow : Window
         StartupToggle.IsChecked = _settings.StartWithWindows;
         HiddenToggle.IsChecked = _settings.Hidden;
         MuteToggle.IsChecked = _settings.MuteNotifications;
+        AllowListToggle.IsChecked = _settings.NotifAllowListEnabled;
         HotkeyToggle.IsChecked = _settings.HotkeyEnabled;
         FullscreenToggle.IsChecked = _settings.HideInFullscreen;
         AutoUpdateToggle.IsChecked = _settings.AutoUpdate;
@@ -234,6 +235,7 @@ public partial class SettingsWindow : Window
         BreakCombo.SelectedItem = _settings.PomodoroBreak;
         BuildTabsList();
         BuildMutedList();
+        BuildAllowedList();
         WeatherLocationBox.IsEnabled = _settings.WeatherEnabled;
         WeatherLocationBox.Opacity = _settings.WeatherEnabled ? 1 : 0.45;
         WeatherLocText.Text = _settings.WeatherLat is null
@@ -332,6 +334,7 @@ public partial class SettingsWindow : Window
         if (sender == StartupToggle) _settings.StartWithWindows = StartupToggle.IsChecked == true;
         else if (sender == HiddenToggle) _settings.Hidden = HiddenToggle.IsChecked == true;
         else if (sender == MuteToggle) _settings.MuteNotifications = MuteToggle.IsChecked == true;
+        else if (sender == AllowListToggle) _settings.NotifAllowListEnabled = AllowListToggle.IsChecked == true;
         else if (sender == HotkeyToggle) _settings.HotkeyEnabled = HotkeyToggle.IsChecked == true;
         else if (sender == FullscreenToggle) _settings.HideInFullscreen = FullscreenToggle.IsChecked == true;
         else if (sender == AutoUpdateToggle) _settings.AutoUpdate = AutoUpdateToggle.IsChecked == true;
@@ -457,6 +460,36 @@ public partial class SettingsWindow : Window
         if (FocusCombo.SelectedItem is int f) _settings.PomodoroFocus = f;
         if (BreakCombo.SelectedItem is int b) _settings.PomodoroBreak = b;
         Save();
+    }
+
+    // ---------------------------------------------------------------- bildirim gelebilecek uygulamalar
+
+    private void BuildAllowedList()
+    {
+        AllowedList.Children.Clear();
+        bool on = _settings.NotifAllowListEnabled;
+        AllowedBox.IsEnabled = on;
+        AllowedBox.Opacity = on ? 1 : 0.45;
+        var apps = _settings.KnownNotifApps.OrderBy(a => a, StringComparer.CurrentCultureIgnoreCase).ToList();
+        AllowedEmpty.Visibility = apps.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var app in apps)
+        {
+            var box = new CheckBox
+            {
+                Style = (Style)FindResource("Toggle"),
+                Margin = new Thickness(0, 6, 0, 6),
+                IsChecked = _settings.AllowedApps.Contains(app, StringComparer.OrdinalIgnoreCase),
+            };
+            var name = new TextBlock { Text = app, Style = (Style)FindResource("RowTitle") };
+            box.Content = name;
+            box.Click += (_, _) =>
+            {
+                _settings.AllowedApps.RemoveAll(a => string.Equals(a, app, StringComparison.OrdinalIgnoreCase));
+                if (box.IsChecked == true) _settings.AllowedApps.Add(app);
+                Save();
+            };
+            AllowedList.Children.Add(box);
+        }
     }
 
     // ---------------------------------------------------------------- sessize alınan uygulamalar

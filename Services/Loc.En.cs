@@ -305,6 +305,12 @@ public static partial class Loc
             "An orange (microphone) or green (camera) dot lights up while an app uses them",
         ["Takvim hatırlatıcısı"] = "Calendar reminders",
         ["Windows takvimindeki etkinlikten 5 dakika önce çentikte haber verir"] = "Alerts in the notch 5 minutes before a Windows calendar event",
+        ["Bildirim gelebilecek uygulamalar"] = "Apps allowed to notify",
+        ["Yalnızca seçtiğim uygulamalar"] = "Only the apps I choose",
+        ["Açıkken yalnızca aşağıda işaretli uygulamaların bildirimleri gelir; diğerleri tamamen yok sayılır"] =
+            "When on, only notifications from the apps checked below come through; all others are ignored",
+        ["Henüz bildirim gönderen uygulama yok. Bir uygulama bildirim gönderince burada listelenir"] =
+            "No app has sent a notification yet. Apps appear here once they send one",
         ["Sessize alınan uygulamalar"] = "Muted apps",
         ["Yok. Çentikteki bildirim listesinde bir bildirimin yanındaki zil simgesiyle ekleyebilirsiniz"] =
             "None. Add one with the bell icon next to a notification in the notch's list",

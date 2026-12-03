@@ -24,6 +24,8 @@ public sealed class NotificationService
     private readonly HashSet<uint> _seen = new();
 
     public event Action<NotifItem>? Received;
+    /// <summary>Bildirim gönderen bir uygulama görüldü (izin listesinde seçenek olarak göstermek için).</summary>
+    public event Action<string>? AppSeen;
 
     /// <summary>
     /// Yeni Teams kurulu ama Windows'a hiç bildirim göndermemişse true.
@@ -70,8 +72,14 @@ public sealed class NotificationService
             if (access != UserNotificationListenerAccessStatus.Allowed) return false;
 
             // Uygulama açılmadan önceki bildirimleri "görüldü" say
+            // (uygulamaları ise izin listesinde seçilebilsin diye bildir)
             foreach (var n in await _listener.GetNotificationsAsync(NotificationKinds.Toast))
+            {
                 _seen.Add(n.Id);
+                string name = "";
+                try { name = n.AppInfo.DisplayInfo.DisplayName; } catch { }
+                if (name.Length > 0) AppSeen?.Invoke(name);
+            }
 
             _ = PollAsync();
             return true;
