@@ -3,9 +3,9 @@ using System.Net.Http;
 using System.Text.Json;
 using Windows.Devices.Geolocation;
 
-using static MSharpPro.Services.Loc;
+using static MNotification.Services.Loc;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>
 /// Hava durumu: Open-Meteo (ücretsiz, API anahtarı gerektirmez).
@@ -186,7 +186,7 @@ public sealed class WeatherService
     private static HttpClient CreateClient()
     {
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("MSharpPro-Weather");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("MNotification-Weather");
         return http;
     }
 

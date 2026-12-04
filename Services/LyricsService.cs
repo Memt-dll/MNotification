@@ -1,9 +1,9 @@
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using static MSharpPro.Services.Loc;
+using static MNotification.Services.Loc;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>
 /// Şarkı sözleri: ücretsiz ve anahtarsız LRCLIB (lrclib.net) servisinden, zamanlı (LRC) olarak.
@@ -61,7 +61,7 @@ public sealed partial class LyricsService
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("MSharpPro (https://github.com/Memt-dll/MSharpPro)");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("MNotification (https://github.com/Memt-dll/MNotification)");
             string url = "https://lrclib.net/api/search?track_name=" + Uri.EscapeDataString(title)
                          + (artist.Length > 0 ? "&artist_name=" + Uri.EscapeDataString(artist) : "");
             using var doc = JsonDocument.Parse(await http.GetStringAsync(url));

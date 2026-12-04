@@ -3,10 +3,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
-using MSharpPro.Services;
-using static MSharpPro.Services.Loc;
+using MNotification.Services;
+using static MNotification.Services.Loc;
 
-namespace MSharpPro;
+namespace MNotification;
 
 public partial class SettingsWindow : Window
 {
@@ -523,7 +523,7 @@ public partial class SettingsWindow : Window
     {
         var dlg = new Microsoft.Win32.SaveFileDialog
         {
-            FileName = $"MSharpPro-{L("ayarlar")}-{DateTime.Now:yyyy-MM-dd}.json",
+            FileName = $"MNotification-{L("ayarlar")}-{DateTime.Now:yyyy-MM-dd}.json",
             Filter = "JSON (*.json)|*.json",
         };
         if (dlg.ShowDialog(this) != true) return;
@@ -546,7 +546,7 @@ public partial class SettingsWindow : Window
         string oldLang = _settings.Language;
         if (!_settings.ImportFrom(dlg.FileName))
         {
-            ShowBackupStatus(L("Bu dosya geçerli bir M#Pro ayar dosyası değil"));
+            ShowBackupStatus(L("Bu dosya geçerli bir MNotification ayar dosyası değil"));
             return;
         }
         LoadValues();

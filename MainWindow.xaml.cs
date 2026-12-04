@@ -6,10 +6,10 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
-using MSharpPro.Services;
-using static MSharpPro.Services.Loc;
+using MNotification.Services;
+using static MNotification.Services.Loc;
 
-namespace MSharpPro;
+namespace MNotification;
 
 /// <summary>
 /// Bir ekrandaki çentik. Servisler <see cref="AppHost"/>'ta tek kez çalışır; bu pencere yalnızca gösterir.

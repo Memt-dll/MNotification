@@ -5,9 +5,9 @@ using System.Windows.Threading;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Enumeration;
 
-using static MSharpPro.Services.Loc;
+using static MNotification.Services.Loc;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 public sealed class BtDevice : INotifyPropertyChanged
 {

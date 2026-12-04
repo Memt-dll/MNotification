@@ -5,7 +5,7 @@ using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using Windows.Storage.Streams;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 internal static class Native
 {
@@ -131,9 +131,25 @@ internal static class ImageUtil
 internal static class Startup
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string Name = "M#Pro";
+    private const string Name = "MNotification";
     /// <summary>Package.appxmanifest içindeki StartupTask kimliğiyle aynı olmalı.</summary>
-    private const string TaskId = "MSharpProStartup";
+    private const string TaskId = "MNotificationStartup";
+    /// <summary>Uygulamanın eski adı (M#Pro) döneminden kalan Run kaydı.</summary>
+    private const string OldName = "M#Pro";
+
+    /// <summary>Eski adla (M#Pro) kalmış başlangıç kaydını yeni ada ve yeni exe yoluna taşır.</summary>
+    public static void MigrateOldName()
+    {
+        if (Package.IsPackaged) return;
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey, true);
+            if (key?.GetValue(OldName) == null) return;
+            key.DeleteValue(OldName, false);
+            key.SetValue(Name, $"\"{Environment.ProcessPath}\"");
+        }
+        catch (Exception ex) { App.LogError(ex); }
+    }
 
     public static bool IsEnabled
     {

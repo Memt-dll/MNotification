@@ -1,7 +1,7 @@
 # main dalına her push'ta (ve v* etiketlerinde) yeni bir sürüm derler:
 #   - sürüm numarası otomatik artar (csproj'daki Major.Minor + çalıştırma numarası, ör. 1.0.7)
 #   - kurulum dosyası GitHub Releases'a eklenir -> uygulamalar saatte bir denetleyip kendini günceller
-#   - repodaki Setup/MSharpPro-Setup.exe de güncellenir
+#   - repodaki Setup/MNotification-Setup.exe de güncellenir
 # Yalnızca README / Setup değişikliklerinde yeni sürüm çıkmaz.
 name: Release
 
@@ -40,7 +40,7 @@ jobs:
           if ('${{ github.ref_type }}' -eq 'tag') {
             $v = '${{ github.ref_name }}'.TrimStart('v')
           } else {
-            $base = ([xml](Get-Content MSharpPro.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+            $base = ([xml](Get-Content MNotification.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
             $p = $base.Split('.')
             $v = "$($p[0]).$($p[1]).${{ github.run_number }}"
           }
@@ -59,10 +59,16 @@ jobs:
         shell: pwsh
         run: ./build-installer.ps1 -Version $env:VERSION
 
+      # Uygulamanın eski adı M#Pro idi. Eski sürümler güncellemeyi "MSharpPro-Setup-*.exe" adıyla arar;
+      # onlar da yeni sürüme geçebilsin diye aynı kurulum dosyası eski adla da eklenir.
+      - name: Eski sürümler için kurulum kopyası
+        shell: pwsh
+        run: Copy-Item "dist/MNotification-Setup-$env:VERSION.exe" "dist/MSharpPro-Setup-$env:VERSION.exe"
+
       - name: Yapıtı sakla
         uses: actions/upload-artifact@v4
         with:
-          name: MSharpPro-Setup
+          name: MNotification-Setup
           path: dist/*.exe
 
       # Sürüm notları: önceki sürümden bu yana commit mesajları (uygulamadaki "Yenilikler" bunu açar)
@@ -84,12 +90,12 @@ jobs:
         with:
           tag_name: v${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
-          name: M#Pro ${{ env.VERSION }}
+          name: MNotification ${{ env.VERSION }}
           files: dist/*.exe
           body_path: notes.md
           make_latest: true
 
-      # Repodaki Setup/MSharpPro-Setup.exe dosyasını yeni sürümle güncelle,
+      # Repodaki Setup/MNotification-Setup.exe dosyasını yeni sürümle güncelle,
       # böylece repo sayfasından indirilen kurulum hep en güncel olur.
       # (GITHUB_TOKEN ile yapılan push yeni bir iş akışı tetiklemez, döngü oluşmaz.)
       - name: Setup klasörünü güncelle
@@ -98,10 +104,10 @@ jobs:
           git fetch origin main
           git checkout -B main origin/main
           New-Item -ItemType Directory -Force Setup | Out-Null
-          Copy-Item "dist/MSharpPro-Setup-$env:VERSION.exe" Setup/MSharpPro-Setup.exe -Force
+          Copy-Item "dist/MNotification-Setup-$env:VERSION.exe" Setup/MNotification-Setup.exe -Force
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Setup/MSharpPro-Setup.exe
+          git add Setup/MNotification-Setup.exe
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
             git commit -m "Kurulum dosyası $env:VERSION sürümüne güncellendi [skip ci]"

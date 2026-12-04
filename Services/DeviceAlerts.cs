@@ -2,7 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>
 /// USB bellek / harici disk takıldı ya da çıkarıldı. Windows bu olayı (WM_DEVICECHANGE) zaten tüm

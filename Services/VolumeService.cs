@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>
 /// Varsayılan hoparlörün ses düzeyi değişince haber verir (Core Audio, olay tabanlı: boşta CPU yok).

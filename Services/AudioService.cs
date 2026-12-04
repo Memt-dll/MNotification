@@ -2,9 +2,9 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
-using static MSharpPro.Services.Loc;
+using static MNotification.Services.Loc;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>Bir ses çıkış aygıtı (hoparlör, kulaklık...).</summary>
 public sealed class AudioOutput

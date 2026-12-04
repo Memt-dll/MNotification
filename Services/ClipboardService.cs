@@ -6,7 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 public sealed class ClipItem
 {
@@ -40,7 +40,7 @@ public sealed class ClipboardService : IDisposable
         if (on && _source == null)
         {
             // Görünmez, yalnızca mesaj alan pencere
-            _source = new HwndSource(new HwndSourceParameters("MSharpPro.Clipboard") { ParentWindow = new IntPtr(-3) });
+            _source = new HwndSource(new HwndSourceParameters("MNotification.Clipboard") { ParentWindow = new IntPtr(-3) });
             _source.AddHook(WndProc);
             AddClipboardFormatListener(_source.Handle);
         }

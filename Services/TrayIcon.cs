@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>
 /// Görev çubuğunun bildirim alanında (saat yanında) ikon.
@@ -73,7 +73,7 @@ internal sealed class TrayIcon : IDisposable
         try { SetPreferredAppMode(1); FlushMenuThemes(); } catch { }
 
         // Görünmez bir pencere: tepsi mesajlarını alır ve menü için öne getirilir
-        _source = new HwndSource(new HwndSourceParameters("MSharpProTray")
+        _source = new HwndSource(new HwndSourceParameters("MNotificationTray")
         {
             Width = 0,
             Height = 0,

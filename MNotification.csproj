@@ -7,13 +7,13 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>MSharpPro</AssemblyName>
-    <RootNamespace>MSharpPro</RootNamespace>
+    <AssemblyName>MNotification</AssemblyName>
+    <RootNamespace>MNotification</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
 
-    <Product>M#Pro</Product>
-    <AssemblyTitle>M#Pro</AssemblyTitle>
+    <Product>MNotification</Product>
+    <AssemblyTitle>MNotification</AssemblyTitle>
     <Description>Windows için hafif çentik (dynamic island) uygulaması</Description>
     <Version>1.0.0</Version>
 

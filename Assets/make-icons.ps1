@@ -1,4 +1,4 @@
-# M#Pro ikonlarını üretir: Assets\app.ico, icon-64.png, icon-1024.png ve Packaging\Assets\*.png
+# MNotification ikonlarını üretir: Assets\app.ico, icon-64.png, icon-1024.png ve Packaging\Assets\*.png
 # Logo: yuvarlak köşeli koyu kare üzerinde ince, yuvarlak uçlu "M#" çizgileri.
 # Kullanım:  powershell -ExecutionPolicy Bypass -File .\Assets\make-icons.ps1
 

@@ -2,9 +2,9 @@ using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Windows.Devices.Radios;
-using static MSharpPro.Services.Loc;
+using static MNotification.Services.Loc;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>
 /// "Kahve modu": bilgisayarın uykuya geçmesini ve ekranın kararmasını engeller.
@@ -179,7 +179,7 @@ public sealed class GlobalHotkey : IDisposable
     {
         if (on && _source == null)
         {
-            _source = new HwndSource(new HwndSourceParameters("MSharpPro.Hotkey") { ParentWindow = new IntPtr(-3) });
+            _source = new HwndSource(new HwndSourceParameters("MNotification.Hotkey") { ParentWindow = new IntPtr(-3) });
             _source.AddHook((IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled) =>
             {
                 if (msg == WM_HOTKEY && w.ToInt32() == Id) { handled = true; Pressed?.Invoke(); }

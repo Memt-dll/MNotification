@@ -1,16 +1,16 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>
-/// Store ekran görüntüleri için demo modu: MSHARPPRO_DEMO=1 ortam değişkeniyle açılır.
+/// Store ekran görüntüleri için demo modu: MNOTIFICATION_DEMO=1 ortam değişkeniyle açılır.
 /// Gerçek müzik, cihaz ve bildirimler yerine örnek veriler gösterilir (kişisel veri ve telifli kapak çıkmasın diye).
 /// Normal kullanımda hiçbir etkisi yoktur.
 /// </summary>
 internal static class Demo
 {
-    public static bool On { get; } = Environment.GetEnvironmentVariable("MSHARPPRO_DEMO") == "1";
+    public static bool On { get; } = Environment.GetEnvironmentVariable("MNOTIFICATION_DEMO") == "1";
 
     public const string Title = "Neon Nights";
     public const string Artist = "Lumen Drift";

@@ -1,4 +1,4 @@
-﻿# M#Pro: uygulamayı yayınlar ve kurulum dosyasını (dist\MSharpPro-Setup-<sürüm>.exe) üretir.
+﻿# MNotification: uygulamayı yayınlar ve kurulum dosyasını (dist\MNotification-Setup-<sürüm>.exe) üretir.
 # Gerekli: .NET 10 SDK ve Inno Setup 6 (https://jrsoftware.org/isdl.php)
 #   .\build-installer.ps1              -> sürüm csproj'dan okunur
 #   .\build-installer.ps1 -Version 1.2.0
@@ -9,13 +9,13 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
 if (-not $Version) {
-    $Version = ([xml](Get-Content .\MSharpPro.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+    $Version = ([xml](Get-Content .\MNotification.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 }
 Write-Host "Sürüm: $Version" -ForegroundColor Cyan
 
 # 1) Yayınla: .NET kurulu olmayan bilgisayarlarda da çalışsın diye self-contained
 if (Test-Path .\publish) { Remove-Item .\publish -Recurse -Force }
-dotnet publish .\MSharpPro.csproj -c Release -r win-x64 --self-contained true `
+dotnet publish .\MNotification.csproj -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=true -p:Version=$Version -o .\publish
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish başarısız" }
 
@@ -33,7 +33,7 @@ if (-not $iscc) {
 }
 
 # 3) Kurulumu derle
-& $iscc "/DAppVersion=$Version" .\installer\MSharpPro.iss
+& $iscc "/DAppVersion=$Version" .\installer\MNotification.iss
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup derlemesi başarısız" }
 
-Write-Host "Hazır: dist\MSharpPro-Setup-$Version.exe" -ForegroundColor Green
+Write-Host "Hazır: dist\MNotification-Setup-$Version.exe" -ForegroundColor Green

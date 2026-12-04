@@ -1,4 +1,4 @@
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 public static partial class Loc
 {
@@ -191,12 +191,12 @@ public static partial class Loc
         ["Kamera kullanımda"] = "Camera in use",
 
         // ---- Güncelleme
-        ["M#Pro güncelleniyor"] = "Updating M#Pro",
+        ["MNotification güncelleniyor"] = "Updating MNotification",
         ["Sürüm {0} kuruluyor, birazdan yeniden açılacak"] = "Installing version {0}, it will reopen shortly",
-        ["M#Pro güncellendi"] = "M#Pro updated",
+        ["MNotification güncellendi"] = "MNotification updated",
         ["Sürüm {0} yüklendi · yenilikler için tıklayın"] = "Version {0} installed · click to see what's new",
         ["Güncellemeler denetleniyor…"] = "Checking for updates…",
-        ["M#Pro güncel (sürüm {0})"] = "M#Pro is up to date (version {0})",
+        ["MNotification güncel (sürüm {0})"] = "MNotification is up to date (version {0})",
         ["Yeni sürüm hazır: {0}"] = "New version available: {0}",
         ["Güncelleme denetlenemedi (internet bağlantısını kontrol edin)"] = "Couldn't check for updates (check your internet connection)",
         ["Güncelleme denetlenemedi, daha sonra tekrar denenecek"] = "Couldn't check for updates, will try again later",
@@ -227,7 +227,7 @@ public static partial class Loc
         ["Ayarlar kaydedildi"] = "Settings saved",
         ["Ayarlar yüklendi"] = "Settings imported",
         ["Dosya yazılamadı"] = "Couldn't write the file",
-        ["Bu dosya geçerli bir M#Pro ayar dosyası değil"] = "This isn't a valid M#Pro settings file",
+        ["Bu dosya geçerli bir MNotification ayar dosyası değil"] = "This isn't a valid MNotification settings file",
         ["Tema, dil, çentiğin biçimi, ekranı, yazı tipi ve boyutu"] = "Theme, language, and the notch's shape, display, font and size",
         ["Çentik panelinde hangi sekmelerin hangi sırayla görüneceği"] = "Which tabs the notch panel shows, and in what order",
         ["Başlangıç, bildirimler, göstergeler ve kısayol"] = "Startup, notifications, indicators and shortcut",
@@ -240,7 +240,7 @@ public static partial class Loc
         ["Sistem: Windows'ta açık mod ya da koyu mod hangisi seçiliyse"] = "System: follows Windows light or dark mode",
         ["Dil"] = "Language",
         ["Sistem: Windows Türkçe ise Türkçe, değilse İngilizce"] = "System: Turkish if Windows is in Turkish, otherwise English",
-        ["Dil, M#Pro yeniden başlatılınca değişir"] = "The language changes after M#Pro restarts",
+        ["Dil, MNotification yeniden başlatılınca değişir"] = "The language changes after MNotification restarts",
         ["Yeniden başlat"] = "Restart",
         ["Çentik"] = "Notch",
         ["Ada"] = "Island",
@@ -275,7 +275,7 @@ public static partial class Loc
 
         // ---- Ayarlar: davranış
         ["Bilgisayar açılınca başlat"] = "Start with Windows",
-        ["Windows oturumu açıldığında M#Pro otomatik çalışır"] = "M#Pro starts automatically when you sign in to Windows",
+        ["Windows oturumu açıldığında MNotification otomatik çalışır"] = "MNotification starts automatically when you sign in to Windows",
         ["Tam ekranda gizle"] = "Hide in full screen",
         ["Oyun, video veya sunum tam ekrandayken çentik görünmez"] = "The notch hides while a game, video or presentation is full screen",
         ["Bildirimler ve gizleme"] = "Notifications and hiding",

@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Windows.Threading;
 using Windows.ApplicationModel.Appointments;
-using static MSharpPro.Services.Loc;
+using static MNotification.Services.Loc;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 public sealed class CalendarEvent
 {

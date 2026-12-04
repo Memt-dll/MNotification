@@ -3,10 +3,10 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
-using MSharpPro.Services;
-using static MSharpPro.Services.Loc;
+using MNotification.Services;
+using static MNotification.Services.Loc;
 
-namespace MSharpPro;
+namespace MNotification;
 
 /// <summary>Çentikte kısa süre görünen bildirim.</summary>
 public sealed record PeekItem(string Title, string Text, string Glyph, ImageSource? Image)
@@ -99,7 +99,7 @@ public sealed class AppHost
         _hotkey.LockKeyToggled += (vk, on) => _ui.InvokeAsync(() => ShowLockKey(vk, on));
         ApplyHotkey();
 
-        _tray = new TrayIcon("M#Pro");
+        _tray = new TrayIcon("MNotification");
         _tray.LeftClick += OpenSettings;
         _tray.RightClick += ShowMenu;
         _tray.DeviceChanged += Usb.Handle;
@@ -132,7 +132,7 @@ public sealed class AppHost
                 Click = n.AppId.Length > 0 ? () => NotificationService.OpenApp(n) : null
             });
         });
-        Updates.Installing += v => Peek(new PeekItem(L("M#Pro güncelleniyor"),
+        Updates.Installing += v => Peek(new PeekItem(L("MNotification güncelleniyor"),
             L("Sürüm {0} kuruluyor, birazdan yeniden açılacak", UpdateService.Fmt(v)), "", null), urgent: true);
 
         // Ses / parlaklık göstergesi
@@ -308,7 +308,7 @@ public sealed class AppHost
     }
 
     /// <summary>
-    /// Güncellemeden sonraki ilk açılışta "M#Pro güncellendi" bildirimi gösterir
+    /// Güncellemeden sonraki ilk açılışta "MNotification güncellendi" bildirimi gösterir
     /// ve indirilen kurulum dosyasını geçici klasörden siler (~46 MB yer açar).
     /// </summary>
     private void CheckJustUpdated()
@@ -318,7 +318,7 @@ public sealed class AppHost
 
         try
         {
-            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MSharpPro-Update");
+            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MNotification-Update");
             if (System.IO.Directory.Exists(dir))
             {
                 foreach (var file in System.IO.Directory.GetFiles(dir, "*.exe"))
@@ -344,7 +344,7 @@ public sealed class AppHost
         t.Tick += (_, _) =>
         {
             t.Stop();
-            Peek(new PeekItem(L("M#Pro güncellendi"), L("Sürüm {0} yüklendi · yenilikler için tıklayın", current), "", null)
+            Peek(new PeekItem(L("MNotification güncellendi"), L("Sürüm {0} yüklendi · yenilikler için tıklayın", current), "", null)
             {
                 Click = () => OpenReleaseNotes(current)
             }, urgent: true);
@@ -430,7 +430,7 @@ public sealed class AppHost
         ShowOsd(new PeekItem(caps ? "Caps Lock" : "Num Lock", text, "", null));
     }
 
-    private void UpdateTooltip() => _tray?.SetTooltip("M#Pro"
+    private void UpdateTooltip() => _tray?.SetTooltip("MNotification"
         + (Settings.MuteNotifications ? " · sessiz" : "")
         + (Settings.Hidden ? " · gizli (Ctrl+Win)" : ""));
 

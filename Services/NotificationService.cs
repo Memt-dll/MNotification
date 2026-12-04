@@ -2,7 +2,7 @@ using System.Windows.Media;
 using Windows.UI.Notifications;
 using Windows.UI.Notifications.Management;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 public sealed class NotifItem
 {

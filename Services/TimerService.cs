@@ -1,7 +1,7 @@
 using System.Windows.Threading;
-using static MSharpPro.Services.Loc;
+using static MNotification.Services.Loc;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>Geri sayım zamanlayıcısı ve Pomodoro (odak / mola döngüsü). Tüm ekranlar aynı zamanlayıcıyı paylaşır.</summary>
 public sealed class TimerService

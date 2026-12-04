@@ -1,9 +1,9 @@
 using System.IO;
 using System.Text.Json;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
-/// <summary>Kullanıcı ayarları. %AppData%\MSharpPro\settings.json dosyasında saklanır.</summary>
+/// <summary>Kullanıcı ayarları. %AppData%\MNotification\settings.json dosyasında saklanır.</summary>
 public sealed class AppSettings
 {
     public const double MinScale = 0.8, MaxScale = 1.4;
@@ -118,7 +118,7 @@ public sealed class AppSettings
     public event Action? Changed;
 
     private static readonly string Dir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MSharpPro");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MNotification");
     private static readonly string FilePath = Path.Combine(Dir, "settings.json");
 
     public static AppSettings Load()

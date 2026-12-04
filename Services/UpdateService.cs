@@ -5,9 +5,9 @@ using System.Reflection;
 using System.Text.Json;
 using Microsoft.Win32;
 
-using static MSharpPro.Services.Loc;
+using static MNotification.Services.Loc;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>
 /// GitHub Releases'tan yeni sürüm denetler, kurulum dosyasını indirir ve sessizce kurar.
@@ -15,7 +15,7 @@ namespace MSharpPro.Services;
 /// </summary>
 public sealed class UpdateService
 {
-    public const string Repo = "Memt-dll/MSharpPro";
+    public const string Repo = "Memt-dll/MNotification";
     private const string LatestApi = "https://api.github.com/repos/" + Repo + "/releases/latest";
 
     public enum UpdateState { Idle, Checking, UpToDate, Available, Downloading, Installing, Error }
@@ -63,7 +63,7 @@ public sealed class UpdateService
 
             if (Latest == null || Latest <= Current || _assetUrl == null)
             {
-                Set(UpdateState.UpToDate, L("M#Pro güncel (sürüm {0})", Fmt(Current)));
+                Set(UpdateState.UpToDate, L("MNotification güncel (sürüm {0})", Fmt(Current)));
                 return;
             }
 
@@ -107,7 +107,7 @@ public sealed class UpdateService
     {
         if (_assetUrl == null || _assetName == null || Latest == null) return;
 
-        string dir = Path.Combine(Path.GetTempPath(), "MSharpPro-Update");
+        string dir = Path.Combine(Path.GetTempPath(), "MNotification-Update");
         Directory.CreateDirectory(dir);
         foreach (var old in Directory.GetFiles(dir, "*.exe"))
             try { File.Delete(old); } catch { }
@@ -158,7 +158,7 @@ public sealed class UpdateService
         {
             using var handler = new HttpClientHandler { AllowAutoRedirect = false };
             using var web = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
-            web.DefaultRequestHeaders.UserAgent.ParseAdd("MSharpPro-Updater");
+            web.DefaultRequestHeaders.UserAgent.ParseAdd("MNotification-Updater");
             using var resp = await web.GetAsync($"https://github.com/{Repo}/releases/latest",
                 HttpCompletionOption.ResponseHeadersRead);
             string? loc = resp.Headers.Location?.ToString();
@@ -168,7 +168,7 @@ public sealed class UpdateService
             if (!Version.TryParse(tag.TrimStart('v', 'V'), out var latest)) return false;
 
             Latest = Normalize(latest);
-            _assetName = $"MSharpPro-Setup-{Fmt(Latest)}.exe";
+            _assetName = $"MNotification-Setup-{Fmt(Latest)}.exe";
             _assetUrl = $"https://github.com/{Repo}/releases/download/{tag}/{_assetName}";
             _assetSize = 0; // indirirken Content-Length'ten alınır
             return true;
@@ -191,7 +191,7 @@ public sealed class UpdateService
         foreach (var a in root.GetProperty("assets").EnumerateArray())
         {
             string name = a.GetProperty("name").GetString() ?? "";
-            if (name.StartsWith("MSharpPro-Setup", StringComparison.OrdinalIgnoreCase) &&
+            if (name.StartsWith("MNotification-Setup", StringComparison.OrdinalIgnoreCase) &&
                 name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
             {
                 _assetName = name;
@@ -206,7 +206,7 @@ public sealed class UpdateService
     private static HttpClient CreateClient()
     {
         var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("MSharpPro-Updater");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("MNotification-Updater");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return http;
     }
@@ -232,7 +232,7 @@ public sealed class UpdateService
     {
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(@"Software\MSharpPro");
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\MNotification");
             if (key?.GetValue("InstallPath") is not string path) return false;
             string a = Path.GetFullPath(path).TrimEnd('\\');
             string b = Path.GetFullPath(AppContext.BaseDirectory).TrimEnd('\\');

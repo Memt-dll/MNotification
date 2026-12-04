@@ -1,4 +1,4 @@
-﻿# M#Pro: Microsoft Store için MSIX paketi üretir -> dist\MSharpPro-<sürüm>.msix
+﻿# MNotification: Microsoft Store için MSIX paketi üretir -> dist\MNotification-<sürüm>.msix
 #
 # Partner Center'a yüklenecek paket için Identity değerlerini Partner Center >
 # Ürün > Ürün yönetimi > Ürün kimliği sayfasından alın:
@@ -10,8 +10,8 @@
 
 param(
     [string]$Version,
-    [string]$IdentityName = "MSharpPro.Dev",
-    [string]$Publisher = "CN=MSharpPro-Dev",
+    [string]$IdentityName = "MNotification.Dev",
+    [string]$Publisher = "CN=MNotification-Dev",
     [string]$PublisherDisplayName = "Memt-dll",
     [switch]$Register
 )
@@ -20,7 +20,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
 if (-not $Version) {
-    $Version = ([xml](Get-Content .\MSharpPro.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+    $Version = ([xml](Get-Content .\MNotification.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 }
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Sürüm x.y.z biçiminde olmalı: $Version" }
 $pkgVersion = "$Version.0"   # Store: dördüncü hane 0 olmalı
@@ -29,7 +29,7 @@ Write-Host "Sürüm: $pkgVersion  Kimlik: $IdentityName" -ForegroundColor Cyan
 # 1) Yayınla (paket içinde .NET de olsun diye self-contained; tek dosya DEĞİL)
 $layout = Join-Path $PSScriptRoot 'obj\msix-layout'
 if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
-dotnet publish .\MSharpPro.csproj -c Release -r win-x64 --self-contained true `
+dotnet publish .\MNotification.csproj -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=false -p:Version=$Version -o $layout
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish başarısız" }
 Get-ChildItem $layout -Filter *.pdb | Remove-Item
@@ -45,7 +45,7 @@ Copy-Item .\Packaging\Assets\*.png (Join-Path $layout 'Images') -Exclude 'StoreL
 if ($Register) {
     # Yerel deneme: paketlemeden, klasörden kaydet (Geliştirici Modu gerekir)
     Add-AppxPackage -Register (Join-Path $layout 'AppxManifest.xml')
-    Write-Host "Yerelde kaydedildi. Başlat menüsünde 'M#Pro' olarak görünür." -ForegroundColor Green
+    Write-Host "Yerelde kaydedildi. Başlat menüsünde 'MNotification' olarak görünür." -ForegroundColor Green
     return
 }
 
@@ -55,7 +55,7 @@ $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurs
 if (-not $makeappx) { throw "makeappx.exe bulunamadı (Windows SDK gerekli)" }
 
 New-Item -ItemType Directory -Force .\dist | Out-Null
-$out = Join-Path $PSScriptRoot "dist\MSharpPro-$Version.msix"
+$out = Join-Path $PSScriptRoot "dist\MNotification-$Version.msix"
 & $makeappx.FullName pack /d $layout /p $out /o
 if ($LASTEXITCODE -ne 0) { throw "makeappx başarısız" }
 

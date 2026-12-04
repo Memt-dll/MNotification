@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  M#Pro - Microsoft Store (MSIX) paket bildirimi.
+  MNotification - Microsoft Store (MSIX) paket bildirimi.
   {{...}} alanları build-msix.ps1 tarafından doldurulur. Identity Name / Publisher değerleri
   Partner Center > Ürün > Ürün kimliği (Product identity) sayfasındakilerle AYNI olmalıdır.
 -->
@@ -15,7 +15,7 @@
   <Identity Name="{{IdentityName}}" Publisher="{{Publisher}}" Version="{{Version}}" ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>M#Pro</DisplayName>
+    <DisplayName>MNotification</DisplayName>
     <PublisherDisplayName>{{PublisherDisplayName}}</PublisherDisplayName>
     <Logo>Images\StoreLogo.png</Logo>
     <Description>Windows için hafif, yüzen ada tarzı çentik: müzik, Bluetooth, bildirimler ve hava durumu.</Description>
@@ -31,9 +31,9 @@
   </Resources>
 
   <Applications>
-    <Application Id="MSharpPro" Executable="MSharpPro.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="MNotification" Executable="MNotification.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="M#Pro"
+        DisplayName="MNotification"
         Description="Windows için hafif, yüzen ada tarzı çentik"
         BackgroundColor="transparent"
         Square150x150Logo="Images\Square150x150Logo.png"
@@ -43,8 +43,8 @@
 
       <Extensions>
         <!-- "Bilgisayar açılınca başlat": varsayılan kapalı, kullanıcı ayarlardan açar -->
-        <desktop:Extension Category="windows.startupTask" Executable="MSharpPro.exe" EntryPoint="Windows.FullTrustApplication">
-          <desktop:StartupTask TaskId="MSharpProStartup" Enabled="false" DisplayName="M#Pro" />
+        <desktop:Extension Category="windows.startupTask" Executable="MNotification.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="MNotificationStartup" Enabled="false" DisplayName="MNotification" />
         </desktop:Extension>
       </Extensions>
     </Application>

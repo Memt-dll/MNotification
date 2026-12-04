@@ -1,21 +1,21 @@
-# M#Pro: Microsoft Store sayfa metinleri
+# MNotification: Microsoft Store sayfa metinleri
 
 > Not: 'iPhone' ve 'Dynamic Island' Apple'ın ticari markalarıdır; Store sertifikasyonunda sorun çıkmaması için bu metinlerde kullanılmıyor.
 
 Partner Center > Gönderim > Store listeleri bölümüne kopyalanacak metinler.
-Gizlilik politikası URL'si: https://github.com/Memt-dll/MSharpPro/blob/main/PRIVACY.md
+Gizlilik politikası URL'si: https://github.com/Memt-dll/MNotification/blob/main/PRIVACY.md
 
 ---
 
 ## Türkçe (tr-TR)
 
-**Ürün adı:** M#Pro
+**Ürün adı:** MNotification
 
 **Kısa açıklama (en fazla 100 karakter):**
 Windows için yüzen ada tarzı çentik: müzik, Bluetooth, bildirimler ve hava durumu.
 
 **Açıklama:**
-M#Pro, ekranınızın üst ortasına şık, yüzen bir ada (çentik) ekler. Fareyle üzerine geldiğinizde açılır; çalan müziği, Bluetooth cihazlarınızı, bildirimlerinizi ve hava durumunu tek bakışta gösterir. Hafiftir: boşta yalnızca birkaç on MB bellek kullanır.
+MNotification, ekranınızın üst ortasına şık, yüzen bir ada (çentik) ekler. Fareyle üzerine geldiğinizde açılır; çalan müziği, Bluetooth cihazlarınızı, bildirimlerinizi ve hava durumunu tek bakışta gösterir. Hafiftir: boşta yalnızca birkaç on MB bellek kullanır.
 
 • Müzik: Spotify, YouTube (Chrome, Edge, Firefox) ve diğer oynatıcılarda çalan şarkının kapağı, adı ve sanatçısı. Oynat / duraklat, önceki / sonraki; ilerleme çubuğuyla ileri-geri sarma.
 • Bluetooth: Eşleştirilmiş cihazlar ve bağlantı durumu; kulaklığınız bağlanınca çentikte kısa bildirim.
@@ -49,13 +49,13 @@ M#Pro, ekranınızın üst ortasına şık, yüzen bir ada (çentik) ekler. Fare
 
 ## English (en-US)
 
-**Product name:** M#Pro
+**Product name:** MNotification
 
 **Short description:**
 A floating island-style notch for Windows: music, Bluetooth, notifications and weather.
 
 **Description:**
-M#Pro adds a sleek floating island (notch) to the top center of your screen. Hover to expand it and see what's playing, your Bluetooth devices, notifications and the weather at a glance. It's lightweight: just a few tens of MB of memory when idle.
+MNotification adds a sleek floating island (notch) to the top center of your screen. Hover to expand it and see what's playing, your Bluetooth devices, notifications and the weather at a glance. It's lightweight: just a few tens of MB of memory when idle.
 
 • Music: cover art, title and artist from Spotify, YouTube (Chrome, Edge, Firefox) and other players. Play / pause, previous / next, and seek with the progress bar.
 • Bluetooth: paired devices and connection status, with a quick alert when your headphones connect.
@@ -88,13 +88,13 @@ M#Pro adds a sleek floating island (notch) to the top center of your screen. Hov
 
 ## Sertifikasyon notları (Partner Center > Gönderim seçenekleri > "Sertifikasyon için notlar")
 
-M#Pro is a WPF desktop app packaged as MSIX. Spotify / YouTube are only mentioned to describe compatibility with their Windows media controls; the app is not affiliated with them.
+MNotification is a WPF desktop app packaged as MSIX. Spotify / YouTube are only mentioned to describe compatibility with their Windows media controls; the app is not affiliated with them.
 - runFullTrust: it is a classic desktop (Win32/WPF) app. It shows an always-on-top notch window and uses a low-level keyboard hook only to detect the Ctrl+Win shortcut (keys are not recorded or blocked).
 - userNotificationListener: shows incoming Windows notifications in the notch, only after the user grants access in Windows settings. Nothing is sent or stored.
 - location: optional, approximate location for the weather forecast (Open-Meteo). Users can pick a city instead.
 - bluetooth: shows paired Bluetooth devices and their connection state.
 - internetClient: weather data from api.open-meteo.com.
-How to test: after launch, a black pill appears at the top center of the primary screen. Hover it to open the panel (Media, Bluetooth, Notifications, Weather tabs). Settings: click the M#Pro tray icon. No account or sign-in is required.
+How to test: after launch, a black pill appears at the top center of the primary screen. Hover it to open the panel (Media, Bluetooth, Notifications, Weather tabs). Settings: click the MNotification tray icon. No account or sign-in is required.
 
 ## Diğer form yanıtları
 

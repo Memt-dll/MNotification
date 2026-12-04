@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 public enum WeatherKind { Sun, Moon, PartlySun, PartlyMoon, Cloud, Fog, Drizzle, Rain, Snow, Thunder }
 

@@ -2,9 +2,9 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Windows.Media.Control;
 
-using static MSharpPro.Services.Loc;
+using static MNotification.Services.Loc;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>
 /// Windows'un medya oturumlarını (Spotify, Chrome/YouTube, Edge, Medya Oynatıcı...) okur ve kontrol eder.

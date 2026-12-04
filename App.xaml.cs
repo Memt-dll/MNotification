@@ -1,11 +1,11 @@
 using System.Windows;
 
-namespace MSharpPro;
+namespace MNotification;
 
 public partial class App : Application
 {
-    private const string MutexName = "MSharpPro.SingleInstance";
-    private const string ShowEventName = "MSharpPro.ShowSettings";
+    private const string MutexName = "MNotification.SingleInstance";
+    private const string ShowEventName = "MNotification.ShowSettings";
     /// <summary>Uygulama kendini yeniden başlatırken yeni kopyaya verilen argüman.</summary>
     public const string RestartArg = "--restarting";
 
@@ -48,6 +48,8 @@ public partial class App : Application
             LogError(ex.Exception);
         };
 
+        MigrateOldName();
+
         base.OnStartup(e);
         _host = new AppHost(Dispatcher);
         _ = StartHostAsync(_host);
@@ -66,12 +68,30 @@ public partial class App : Application
 
     private AppHost? _host;
 
-    /// <summary>Hataları %AppData%\MSharpPro\error.log dosyasına yazar (en fazla ~100 KB).</summary>
+    /// <summary>
+    /// Uygulamanın eski adı M#Pro (MSharpPro) idi: ayar klasörünü ve başlangıç kaydını yeni ada taşır,
+    /// böylece güncelleyen kullanıcıların ayarları kaybolmaz.
+    /// </summary>
+    private static void MigrateOldName()
+    {
+        try
+        {
+            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            string oldDir = System.IO.Path.Combine(appData, "MSharpPro");
+            string newDir = System.IO.Path.Combine(appData, "MNotification");
+            if (System.IO.Directory.Exists(oldDir) && !System.IO.Directory.Exists(newDir))
+                System.IO.Directory.Move(oldDir, newDir);
+        }
+        catch (Exception ex) { LogError(ex); }
+        Services.Startup.MigrateOldName();
+    }
+
+    /// <summary>Hataları %AppData%\MNotification\error.log dosyasına yazar (en fazla ~100 KB).</summary>
     public static void LogError(Exception ex)
     {
         try
         {
-            var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MSharpPro");
+            var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MNotification");
             System.IO.Directory.CreateDirectory(dir);
             var file = System.IO.Path.Combine(dir, "error.log");
             if (System.IO.File.Exists(file) && new System.IO.FileInfo(file).Length > 100_000) System.IO.File.Delete(file);

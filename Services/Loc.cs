@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>
 /// Basit iki dilli arayüz (Türkçe / İngilizce). Kaynak metinler Türkçe yazılır;

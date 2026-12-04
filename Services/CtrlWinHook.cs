@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>
 /// Ctrl + Win tuş ikilisini algılar. Windows'ta yalnızca değiştirici tuşlardan oluşan bir kısayol

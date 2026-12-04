@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>
 /// Dizüstü ekran parlaklığı değişince haber verir (WMI olayı; masaüstü monitörlerde olay gelmez).

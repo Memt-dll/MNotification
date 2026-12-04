@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
 
-using static MSharpPro.Services.Loc;
+using static MNotification.Services.Loc;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>Bir ekran (fiziksel piksel koordinatlarıyla).</summary>
 public sealed record MonitorInfo(string Device, int Number, int Left, int Top, int Width, int Height, bool IsPrimary)

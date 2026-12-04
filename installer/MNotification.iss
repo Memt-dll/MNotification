@@ -1,10 +1,10 @@
-﻿; M#Pro kurulum betiği (Inno Setup 6)
+﻿; MNotification kurulum betiği (Inno Setup 6)
 ; Derlemek için:  build-installer.ps1  (veya GitHub Actions -> Release iş akışı)
 
-#define AppName      "M#Pro"
-#define AppExe       "MSharpPro.exe"
+#define AppName      "MNotification"
+#define AppExe       "MNotification.exe"
 #define AppPublisher "Memt-dll"
-#define AppUrl       "https://github.com/Memt-dll/MSharpPro"
+#define AppUrl       "https://github.com/Memt-dll/MNotification"
 #ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
@@ -21,12 +21,12 @@ AppUpdatesURL={#AppUrl}/releases
 ; Yönetici izni gerektirmeden kullanıcı klasörüne kurulur.
 ; "Tüm kullanıcılar için kur" seçeneği kapalı ve önceki kurulumun yetki modu yeniden kullanılmaz:
 ; böylece otomatik güncelleme hiçbir zaman Windows'un yönetici izni (UAC) penceresini açmaz.
-DefaultDirName={localappdata}\Programs\MSharpPro
+DefaultDirName={localappdata}\Programs\MNotification
 PrivilegesRequired=lowest
 UsePreviousPrivileges=no
 DisableProgramGroupPage=yes
 OutputDir=..\dist
-OutputBaseFilename=MSharpPro-Setup-{#AppVersion}
+OutputBaseFilename=MNotification-Setup-{#AppVersion}
 SetupIconFile=..\Assets\app.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
@@ -36,7 +36,7 @@ SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
-; Kurulum/güncelleme sırasında açık olan M#Pro'yu kapat
+; Kurulum/güncelleme sırasında açık olan MNotification'yu kapat
 CloseApplications=force
 RestartApplications=no
 
@@ -45,8 +45,8 @@ Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-turkish.StartupTask=Bilgisayar açılınca M#Pro'yu başlat
-english.StartupTask=Start M#Pro when Windows starts
+turkish.StartupTask=Bilgisayar açılınca MNotification'yu başlat
+english.StartupTask=Start MNotification when Windows starts
 turkish.OtherTasks=Diğer seçenekler:
 english.OtherTasks=Other options:
 
@@ -57,6 +57,12 @@ Name: "startup"; Description: "{cm:StartupTask}"; GroupDescription: "{cm:OtherTa
 [Files]
 Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[InstallDelete]
+; Uygulamanın eski adı M#Pro (MSharpPro) idi: eski exe/dll ve kısayolları temizle
+Type: files; Name: "{app}\MSharpPro.*"
+Type: files; Name: "{autoprograms}\M#Pro.lnk"
+Type: files; Name: "{autodesktop}\M#Pro.lnk"
+
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
@@ -64,9 +70,11 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 [Registry]
 ; Uygulamanın kendi "Bilgisayar açılınca başlat" ayarıyla aynı kayıt.
 ; Otomatik (sessiz) güncellemede dokunulmaz: kullanıcı uygulamadan kapattıysa geri açılmasın.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "M#Pro"; ValueData: """{app}\{#AppExe}"""; Flags: uninsdeletevalue; Tasks: startup; Check: not WizardSilent
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "MNotification"; ValueData: """{app}\{#AppExe}"""; Flags: uninsdeletevalue; Tasks: startup; Check: not WizardSilent
 ; Uygulama bu değerle kurulu kopya olduğunu anlar (otomatik güncelleme yalnızca kurulu kopyada çalışır)
-Root: HKCU; Subkey: "Software\MSharpPro"; ValueType: string; ValueName: "InstallPath"; ValueData: "{app}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\MNotification"; ValueType: string; ValueName: "InstallPath"; ValueData: "{app}"; Flags: uninsdeletekey
+; Eski adın (MSharpPro) kaydı artık kullanılmıyor
+Root: HKCU; Subkey: "Software\MSharpPro"; Flags: deletekey dontcreatekey
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
@@ -75,15 +83,41 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: WizardSilent
 
 [UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/f /im {#AppExe}"; Flags: runhidden; RunOnceId: "KillMSharpPro"
+Filename: "{sys}\taskkill.exe"; Parameters: "/f /im {#AppExe}"; Flags: runhidden; RunOnceId: "KillMNotification"
 
 [UninstallDelete]
+Type: filesandordirs; Name: "{userappdata}\MNotification"
 Type: filesandordirs; Name: "{userappdata}\MSharpPro"
 
 [Code]
+const
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+
+// Eski adla (M#Pro / MSharpPro.exe) açık kalmış kopyayı kapat
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im MSharpPro.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;
+
+// Eski adla kalmış "Bilgisayar açılınca başlat" kaydını yeni exe'ye taşı
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and RegValueExists(HKCU, RunKey, 'M#Pro') then
+  begin
+    RegDeleteValue(HKCU, RunKey, 'M#Pro');
+    RegWriteStringValue(HKCU, RunKey, 'MNotification', '"' + ExpandConstant('{app}\{#AppExe}') + '"');
+  end;
+end;
+
 // Kullanıcı başlangıç ayarını uygulamadan açtıysa kaldırırken onu da temizle
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
-    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'M#Pro');
+  begin
+    RegDeleteValue(HKCU, RunKey, 'MNotification');
+    RegDeleteValue(HKCU, RunKey, 'M#Pro');
+  end;
 end;

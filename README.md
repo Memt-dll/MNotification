@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="Assets/icon-1024.png" width="128" alt="M#Pro"/>
+  <img src="Assets/icon-1024.png" width="128" alt="MNotification"/>
 </p>
 
-<h1 align="center">M#Pro</h1>
+<h1 align="center">MNotification</h1>
 
 <p align="center">Windows için hafif, "dynamic island" tarzı çentik uygulaması (WPF / .NET 10)</p>
 
@@ -11,19 +11,19 @@
 ## Kurulum
 
 <p align="center">
-  <a href="https://github.com/Memt-dll/MSharpPro/raw/main/Setup/MSharpPro-Setup.exe">
-    <img src="https://img.shields.io/badge/%E2%AC%87%20M%23Pro%20Kurulumunu%20%C4%B0ndir-Windows%2010%20%2F%2011-222622?style=for-the-badge" alt="M#Pro Kurulumunu İndir"/>
+  <a href="https://github.com/Memt-dll/MNotification/raw/main/Setup/MNotification-Setup.exe">
+    <img src="https://img.shields.io/badge/%E2%AC%87%20MNotification%20Kurulumunu%20%C4%B0ndir-Windows%2010%20%2F%2011-222622?style=for-the-badge" alt="MNotification Kurulumunu İndir"/>
   </a>
 </p>
 
-1. Yukarıdaki butona tıklayın ya da [`Setup/MSharpPro-Setup.exe`](Setup/MSharpPro-Setup.exe) dosyasını açıp **Download** deyin. Aynı dosya [Releases](https://github.com/Memt-dll/MSharpPro/releases/latest) sayfasında da var.
-2. İndirilen `MSharpPro-Setup.exe` dosyasını çalıştırın. Yönetici izni gerekmez, ayrıca .NET kurmanıza da gerek yoktur.
+1. Yukarıdaki butona tıklayın ya da [`Setup/MNotification-Setup.exe`](Setup/MNotification-Setup.exe) dosyasını açıp **Download** deyin. Aynı dosya [Releases](https://github.com/Memt-dll/MNotification/releases/latest) sayfasında da var.
+2. İndirilen `MNotification-Setup.exe` dosyasını çalıştırın. Yönetici izni gerekmez, ayrıca .NET kurmanıza da gerek yoktur.
 3. **"Windows bilgisayarınızı korudu"** uyarısı çıkarsa **Ek bilgi › Yine de çalıştır** deyin. Uygulama ücretli bir sertifikayla imzalı olmadığı için bu uyarı çıkar.
-4. Kurulumda isterseniz "Bilgisayar açılınca M#Pro'yu başlat" ve masaüstü kısayolu seçeneklerini işaretleyin.
+4. Kurulumda isterseniz "Bilgisayar açılınca MNotification'yu başlat" ve masaüstü kısayolu seçeneklerini işaretleyin.
 
 **Gereksinim:** 64 bit Windows 10 (sürüm 2004 ve üzeri) veya Windows 11.
 
-Kaldırmak için: **Ayarlar › Uygulamalar › M#Pro › Kaldır**.
+Kaldırmak için: **Ayarlar › Uygulamalar › MNotification › Kaldır**.
 
 ## Özellikler
 - **Çentik:** Ekranın üst ortasında durur. Çalan şarkının kapağını ve hareketli bir ekolayzer gösterir; okunmamış bildirim varsa küçük bir nokta çıkar.
@@ -40,12 +40,12 @@ Kaldırmak için: **Ayarlar › Uygulamalar › M#Pro › Kaldır**.
 - **İndirmeler:** İndirilenler klasörüne bir dosya inince çentikte görünür ve dosya rafına eklenir. Tıklayınca klasörde gösterir.
 - **Bildirimler:** Windows bildirimleri çentikte kısa süre görünür ve listede birikir.
 - **Gizleme:** `Ctrl` + `Win` tuşlarına birlikte basıp bırakınca çentik yukarı kayarak gizlenir. Gizliyken fareyi ekranın üst kenarına götürünce aşağı iner. Bildirimler gizliyken de görünür.
-- **Sistem tepsisi:** Saatin yanındaki M#Pro ikonuna tıklayınca ayarlar açılır, sağ tıkla menü çıkar (çentiğe sağ tıklamak da aynı menüyü açar).
+- **Sistem tepsisi:** Saatin yanındaki MNotification ikonuna tıklayınca ayarlar açılır, sağ tıkla menü çıkar (çentiğe sağ tıklamak da aynı menüyü açar).
 - **Ayarlar penceresi:** gösterileceği ekran, yazı tipi, çentik boyutu (%80 – %140), bilgisayar açılınca başlat, çentiği gizle, Ctrl + Win kısayolu, tam ekranda gizle, otomatik güncelleme.
 - **Teams ve diğer uygulamaların bildirimleri:** Windows bildirimi olarak gönderilen her bildirim okunur. Teams'te **Ayarlar › Bildirimler › Bildirim stili** "Windows" olmalıdır ("Teams yerleşik" seçiliyse bildirimler Windows'a hiç ulaşmaz).
 - Tam ekran oyun, video ya da sunumda kendini gizler.
 
-Ayarlar `%AppData%\MSharpPro\settings.json` dosyasında, hatalar `%AppData%\MSharpPro\error.log` dosyasında tutulur.
+Ayarlar `%AppData%\MNotification\settings.json` dosyasında, hatalar `%AppData%\MNotification\error.log` dosyasında tutulur.
 
 ## Performans
 - Boşta yaklaşık **20–35 MB** çalışma belleği, ekolayzer çalışırken yaklaşık **%0,5 CPU** kullanır.
@@ -54,7 +54,7 @@ Ayarlar `%AppData%\MSharpPro\settings.json` dosyasında, hatalar `%AppData%\MSha
 ## Geliştirme
 ```powershell
 dotnet build -c Release
-.\bin\Release\net10.0-windows10.0.19041.0\MSharpPro.exe
+.\bin\Release\net10.0-windows10.0.19041.0\MNotification.exe
 ```
 
 ### Kurulum dosyasını yerelde üretmek
@@ -62,12 +62,12 @@ dotnet build -c Release
 ```powershell
 .\build-installer.ps1
 ```
-Çıktı: `dist\MSharpPro-Setup-<sürüm>.exe`
+Çıktı: `dist\MNotification-Setup-<sürüm>.exe`
 
 ### Yeni sürüm yayınlamak
-`main` dalına push etmeniz yeterli: sürüm numarası otomatik artar (`1.0.<çalıştırma no>`). Büyük bir sürüm atlamak için `MSharpPro.csproj` içindeki `<Version>` değerinin ilk iki hanesini değiştirin (ör. `1.1.0`). README ve `Setup/` değişiklikleri yeni sürüm üretmez.
+`main` dalına push etmeniz yeterli: sürüm numarası otomatik artar (`1.0.<çalıştırma no>`). Büyük bir sürüm atlamak için `MNotification.csproj` içindeki `<Version>` değerinin ilk iki hanesini değiştirin (ör. `1.1.0`). README ve `Setup/` değişiklikleri yeni sürüm üretmez.
 
-GitHub Actions (`.github/workflows/release.yml`) uygulamayı derler, kurulum dosyasını üretir, Releases sayfasına ekler ve repodaki `Setup/MSharpPro-Setup.exe` dosyasını da yeni sürümle günceller. Bu güncelleme `main` dalına ayrı bir commit olarak gelir; sonrasında yerelde `git pull` yapın.
+GitHub Actions (`.github/workflows/release.yml`) uygulamayı derler, kurulum dosyasını üretir, Releases sayfasına ekler ve repodaki `Setup/MNotification-Setup.exe` dosyasını da yeni sürümle günceller. Bu güncelleme `main` dalına ayrı bir commit olarak gelir; sonrasında yerelde `git pull` yapın.
 
 ## Proje yapısı
 ```
@@ -75,7 +75,7 @@ Assets/                    ikon (app.ico, png'ler, orijinal kaynak)
 Services/                  medya, Bluetooth, bildirim, ayarlar, tepsi ikonu, Ctrl+Win kısayolu
 MainWindow.xaml(.cs)       çentik arayüzü ve animasyonlar
 SettingsWindow.xaml(.cs)   ayarlar penceresi
-Setup/MSharpPro-Setup.exe  hazır kurulum dosyası (en güncel sürüm)
-installer/MSharpPro.iss    Inno Setup kurulum betiği
+Setup/MNotification-Setup.exe  hazır kurulum dosyası (en güncel sürüm)
+installer/MNotification.iss    Inno Setup kurulum betiği
 build-installer.ps1        yayınla + kurulum dosyası üret
 ```

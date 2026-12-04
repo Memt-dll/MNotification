@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace MSharpPro.Services;
+namespace MNotification.Services;
 
 /// <summary>
 /// İşlemci, bellek ve ağ kullanımı. Yalnızca "Sistem" sekmesi açıkken saniyede bir ölçer
