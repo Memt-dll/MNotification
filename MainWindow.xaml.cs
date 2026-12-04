@@ -243,10 +243,13 @@ public partial class MainWindow : Window
         UpdatePrivacy();
         bool clockWas = CompactClock.Visibility == Visibility.Visible;
         bool mutedWas = CompactMuted.Visibility == Visibility.Visible;
+        bool centerChanged = _centerWas != _settings.CenterWhilePlaying;
+        _centerWas = _settings.CenterWhilePlaying;
         UpdateClock();
         UpdateMuteUi();
-        if ((clockWas != _settings.ShowClock || mutedWas != _settings.MuteNotifications) && _mode == Mode.Compact)
+        if ((clockWas != CompactClockShown || mutedWas != _settings.MuteNotifications || centerChanged) && _mode == Mode.Compact)
             SetMode(Mode.Compact); // genişlik
+        else SyncLyricsTimer();
 
         if (!_settings.HideInFullscreen && _hiddenForFullscreen)
         {
@@ -290,11 +293,35 @@ public partial class MainWindow : Window
         if (IsLoaded) SetMode(_mode);
     }
 
+    /// <summary>Ortada saat: müzik yokken "saati göster" ayarına, müzik varken "müzik çalarken ortada" ayarına göre.</summary>
+    private bool CompactClockShown =>
+        _settings.ShowClock && (!_media.HasMedia || _settings.CenterWhilePlaying == AppSettings.CenterClock);
+
+    /// <summary>Müzik varken ortada şarkı sözü gösterilecek mi.</summary>
+    private bool CompactLyricsMode => _media.HasMedia && _settings.CenterWhilePlaying == AppSettings.CenterLyrics;
+
+    private double CompactBaseWidth() =>
+        !_media.HasMedia ? (_settings.ShowClock ? 196 : 170)
+        : _settings.CenterWhilePlaying switch
+        {
+            AppSettings.CenterLyrics => 340,
+            AppSettings.CenterOff => 200,
+            _ => 236
+        };
+
+    private double CompactExtraWidth() =>
+        (_settings.MuteNotifications ? 20 : 0)
+        + (_host.Timer.Active ? 58 : 0)
+        + (MicDot.Visibility == Visibility.Visible ? 11 : 0)
+        + (CompactMicOff.Visibility == Visibility.Visible ? 18 : 0)
+        + (CompactAwake.Visibility == Visibility.Visible ? 18 : 0)
+        + (CamDot.Visibility == Visibility.Visible ? 13 : 0);
+
     private void UpdateClock()
     {
         var now = DateTime.Now;
         CompactClock.Text = now.ToString("HH:mm");
-        CompactClock.Visibility = Vis(_settings.ShowClock);
+        CompactClock.Visibility = Vis(CompactClockShown);
         if (_mode == Mode.Expanded) ClockText.Text = now.ToString("HH:mm");
         // Bir sonraki dakikanın başında tekrar
         _clockTimer.Interval = TimeSpan.FromSeconds(60 - now.Second) - TimeSpan.FromMilliseconds(now.Millisecond) + TimeSpan.FromMilliseconds(50);
@@ -345,14 +372,14 @@ public partial class MainWindow : Window
         {
             Mode.Expanded => (ExpandedWidth, 236d, 30d, (FrameworkElement)ExpandedView),
             Mode.Peek => (384d, PeekLevel.Visibility == Visibility.Visible ? 74d : 66d, 24d, (FrameworkElement)PeekView),
-            _ => ((double)(_media.HasMedia ? 236 : _settings.ShowClock ? 196 : 170)
-                  + (_settings.MuteNotifications ? 20 : 0)
-                  + (_host.Timer.Active ? 58 : 0)
-                  + (MicDot.Visibility == Visibility.Visible ? 11 : 0)
-                  + (CompactMicOff.Visibility == Visibility.Visible ? 18 : 0)
-                  + (CompactAwake.Visibility == Visibility.Visible ? 18 : 0)
-                  + (CamDot.Visibility == Visibility.Visible ? 13 : 0), 32d, 16d, (FrameworkElement)CompactView)
+            _ => (CompactBaseWidth() + CompactExtraWidth(), 32d, 16d, (FrameworkElement)CompactView)
         };
+        if (m == Mode.Compact)
+        {
+            CompactClock.Visibility = Vis(CompactClockShown);
+            // Söz ortada kalsın ve soldaki kapak / sağdaki simgelerin altına girmesin
+            CompactLyric.MaxWidth = Math.Max(60, w - 2 * Math.Max(38, CompactExtraWidth() + 34));
+        }
         // Dynamic Island: tamamen yuvarlak hap (kompakt ve kısa bildirimde yarıçap = yüksekliğin yarısı),
         // açık panelde iPhone'daki gibi çok yuvarlak köşeler
         if (IsIsland) r = m == Mode.Expanded ? 42 : h / 2;
@@ -561,6 +588,7 @@ public partial class MainWindow : Window
         EqPanel.Visibility = Vis(eq);
         CompactRight.Visibility = Vis(!eq);
         CompactDot.Visibility = Vis(_host.Unread > 0);
+        SyncLyricsTimer();
         if (run == _eqRunning || _eq == null) return;
         _eqRunning = run;
         if (run) _eq.Begin(this, true);
@@ -818,13 +846,7 @@ public partial class MainWindow : Window
         }
         else if (!control) _controlTimer.Stop();
 
-        bool lyrics = open && TabLyrics.IsChecked == true;
-        if (lyrics)
-        {
-            LoadLyrics();
-            if (!_lyricsTimer.IsEnabled) _lyricsTimer.Start();
-        }
-        else _lyricsTimer.Stop();
+        SyncLyricsTimer();
 
         if (open && TabCalendar.IsChecked == true && _host.Calendar.Events.Count == 0 && _host.Calendar.NoAccess)
             _ = _host.Calendar.RefreshAsync();
@@ -1133,6 +1155,43 @@ public partial class MainWindow : Window
 
     private int _lyricIndex = -2;
     private string _lyricKey = "";
+    private string _centerWas = "";
+
+    /// <summary>Kompakt çentik görünürken ortada söz gösteriliyor mu.</summary>
+    private bool CompactLyricsActive =>
+        _mode == Mode.Compact && CompactLyricsMode && !_hiddenForFullscreen && !_slidUp && !_closed;
+
+    /// <summary>Sözler yalnızca Sözler sekmesi açıkken ya da ortada söz gösterilirken istenir.</summary>
+    private bool LyricsWanted =>
+        _settings.LyricsEnabled && (CompactLyricsActive || (_mode == Mode.Expanded && TabLyrics.IsChecked == true));
+
+    /// <summary>
+    /// Söz zamanlayıcısını (300 ms) yalnızca gerektiğinde çalıştırır: Sözler sekmesi açıkken ya da
+    /// kompakt çentikte söz modu seçili ve müzik gerçekten çalarken. Duraklatılınca / gizlenince durur.
+    /// </summary>
+    private void SyncLyricsTimer()
+    {
+        if (_closed || TabLyrics == null) return;
+        bool tab = _mode == Mode.Expanded && TabLyrics.IsChecked == true;
+        bool compact = CompactLyricsActive && _settings.LyricsEnabled && _media.IsPlaying;
+        if (LyricsWanted) LoadLyrics(); // önbellekte / yüklüyse hemen döner
+        else UpdateLyricsLine();        // ortadaki yazıyı güncelle ya da gizle
+        if (tab || compact) { if (!_lyricsTimer.IsEnabled) _lyricsTimer.Start(); }
+        else _lyricsTimer.Stop();
+    }
+
+    private void SetCompactLyric(string? text)
+    {
+        if (text == null)
+        {
+            CompactLyric.Visibility = Visibility.Collapsed;
+            return;
+        }
+        CompactLyric.Visibility = Visibility.Visible;
+        if (text == CompactLyric.Text) return;
+        CompactLyric.Text = text;
+        CompactLyric.BeginAnimation(OpacityProperty, new DoubleAnimation(0.15, 1, TimeSpan.FromMilliseconds(260)));
+    }
 
     private void UpdateLyricsUi()
     {
@@ -1157,17 +1216,19 @@ public partial class MainWindow : Window
         if (key != _lyricKey)
         {
             _lyricKey = key;
-            if (TabLyrics.IsChecked == true && _mode == Mode.Expanded) LoadLyrics();
-            return;
+            if (LyricsWanted) { LoadLyrics(); return; } // LoadLyrics bu metodu yeniden çağırır
         }
-        var lines = _host.Lyrics.Lines;
-        if (lines is not { Count: > 0 }) return;
-        var p = _media.GetProgress();
-        if (p == null) return;
-        int i = _host.Lyrics.IndexAt(p.Value.Position);
-        if (i == _lyricIndex) return;
+        var ly = _host.Lyrics;
+        var lines = ly.Key == key ? ly.Lines : null; // başka şarkının sözleri kalmış olabilir
+        var p = lines is { Count: > 0 } ? _media.GetProgress() : null;
+        int i = p != null ? ly.IndexAt(p.Value.Position) : -1;
+        string At(int k) => lines != null && k >= 0 && k < lines.Count ? (lines[k].Text.Length > 0 ? lines[k].Text : "♪") : "";
+
+        // Kompakt çentiğin ortası: söylenen satır; zamanlı söz yoksa şarkı adı
+        SetCompactLyric(!CompactLyricsMode ? null : p != null ? (i < 0 ? "♪" : At(i)) : _media.Title);
+
+        if (p == null || i == _lyricIndex) return;
         _lyricIndex = i;
-        string At(int k) => k >= 0 && k < lines.Count ? (lines[k].Text.Length > 0 ? lines[k].Text : "♪") : "";
         LyricPrev2.Text = At(i - 2);
         LyricPrev1.Text = At(i - 1);
         LyricNow.Text = i < 0 ? "♪" : At(i);

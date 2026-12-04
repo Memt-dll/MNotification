@@ -91,6 +91,12 @@ public sealed class AppSettings
     /// <summary>Kompakt çentiğin ortasında saat (iPhone gibi).</summary>
     public bool ShowClock { get; set; } = true;
 
+    public const string CenterClock = "Clock";
+    public const string CenterLyrics = "Lyrics";
+    public const string CenterOff = "Off";
+    /// <summary>Müzik çalarken kompakt çentiğin ortası: "Clock" (saat), "Lyrics" (o an söylenen söz) ya da "Off" (boş).</summary>
+    public string CenterWhilePlaying { get; set; } = CenterClock;
+
     public bool WeatherEnabled { get; set; } = true;
     /// <summary>Gösterilen konum adı (ör. "Ankara, Türkiye" ya da "Konumum").</summary>
     public string WeatherCity { get; set; } = "";
@@ -148,6 +154,7 @@ public sealed class AppSettings
     {
         if (Theme != ThemeLight && Theme != ThemeDark) Theme = ThemeSystem;
         if (Language != "tr" && Language != "en") Language = LangSystem;
+        if (CenterWhilePlaying != CenterLyrics && CenterWhilePlaying != CenterOff) CenterWhilePlaying = CenterClock;
         TabOrder = (TabOrder ?? new()).Where(AllTabs.Contains).Distinct().ToList();
         // Yeni sürümle gelen sekmeler varsayılan yerlerine eklenir
         foreach (var (t, i) in AllTabs.Select((t, i) => (t, i)))
@@ -208,6 +215,7 @@ public sealed class AppSettings
         AutoUpdate = d.AutoUpdate;
         Shape = d.Shape;
         ShowClock = d.ShowClock;
+        CenterWhilePlaying = d.CenterWhilePlaying;
         WeatherEnabled = d.WeatherEnabled;
         Theme = d.Theme;
         TabOrder = d.TabOrder;

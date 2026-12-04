@@ -93,7 +93,12 @@ public sealed partial class LyricsService
         }
         catch { failed = true; }
 
-        if (!failed) _cache[key] = (lines, plain);
+        if (!failed)
+        {
+            // Uzun dinleme oturumlarında bellek büyümesin: en fazla ~50 şarkı (her biri birkaç KB)
+            if (_cache.Count >= 50) _cache.Clear();
+            _cache[key] = (lines, plain);
+        }
         if (key != _key) return; // bu arada şarkı değişti
         Lines = lines; Plain = plain;
         Status = failed ? L("Sözler alınamadı (internet bağlantısını kontrol edin)")

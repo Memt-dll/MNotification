@@ -242,6 +242,10 @@
                     <!-- Ortada saat -->
                     <TextBlock x:Name="CompactClock" HorizontalAlignment="Center" VerticalAlignment="Center"
                                FontSize="13" FontWeight="SemiBold" Foreground="White"/>
+                    <!-- Ortada şarkı sözü (müzik çalarken, ayara göre saat yerine) -->
+                    <TextBlock x:Name="CompactLyric" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               FontSize="12" FontWeight="SemiBold" Foreground="#F2FFFFFF"
+                               TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
 
                 </Grid>
 

@@ -215,6 +215,9 @@ public partial class SettingsWindow : Window
         ShapeIslandBtn.IsChecked = _settings.Shape == AppSettings.ShapeIsland;
         WeatherToggle.IsChecked = _settings.WeatherEnabled;
         ClockToggle.IsChecked = _settings.ShowClock;
+        CenterClockBtn.IsChecked = _settings.CenterWhilePlaying == AppSettings.CenterClock;
+        CenterLyricsBtn.IsChecked = _settings.CenterWhilePlaying == AppSettings.CenterLyrics;
+        CenterOffBtn.IsChecked = _settings.CenterWhilePlaying == AppSettings.CenterOff;
         ThemeSystemBtn.IsChecked = _settings.Theme == AppSettings.ThemeSystem;
         ThemeLightBtn.IsChecked = _settings.Theme == AppSettings.ThemeLight;
         ThemeDarkBtn.IsChecked = _settings.Theme == AppSettings.ThemeDark;
@@ -352,6 +355,15 @@ public partial class SettingsWindow : Window
         else if (sender == MicHotkeyToggle) _settings.MicHotkey = MicHotkeyToggle.IsChecked == true;
         Save();
         LoadValues();
+    }
+
+    private void Center_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.CenterWhilePlaying = sender == CenterLyricsBtn ? AppSettings.CenterLyrics
+            : sender == CenterOffBtn ? AppSettings.CenterOff
+            : AppSettings.CenterClock;
+        Save();
     }
 
     // ---------------------------------------------------------------- dil
