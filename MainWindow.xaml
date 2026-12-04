@@ -27,7 +27,7 @@
             <Setter Property="RadiusY" Value="1.5"/>
             <Setter Property="Margin" Value="1.5,0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Fill" Value="{StaticResource AccentGradientV}"/>
+            <Setter Property="Fill" Value="{DynamicResource AccentGradientV}"/>
             <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
             <Setter Property="RenderTransform">
                 <Setter.Value>
@@ -229,7 +229,7 @@
                     <StackPanel x:Name="CompactRight" Orientation="Horizontal"
                                 VerticalAlignment="Center">
                         <Ellipse x:Name="CompactDot" Width="7" Height="7" VerticalAlignment="Center"
-                                 Fill="{StaticResource AccentGradient}" Visibility="Collapsed"/>
+                                 Fill="{DynamicResource AccentGradient}" Visibility="Collapsed"/>
                         <StackPanel x:Name="CompactWeather" Orientation="Horizontal" Visibility="Collapsed" Margin="8,0,0,0">
                             <Image x:Name="CompactWeatherIcon" Width="16" Height="16" VerticalAlignment="Center"
                                    RenderOptions.BitmapScalingMode="HighQuality"/>
@@ -243,9 +243,21 @@
                     <TextBlock x:Name="CompactClock" HorizontalAlignment="Center" VerticalAlignment="Center"
                                FontSize="13" FontWeight="SemiBold" Foreground="White"/>
                     <!-- Ortada şarkı sözü (müzik çalarken, ayara göre saat yerine) -->
+                    <!-- Satır değişince eski satır yukarı kayıp kaybolur, yenisi aşağıdan gelir (çentik kenarı keser) -->
+                    <TextBlock x:Name="CompactLyricOld" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               FontSize="12" FontWeight="SemiBold" Foreground="#F2FFFFFF" IsHitTestVisible="False"
+                               TextTrimming="CharacterEllipsis" Visibility="Collapsed">
+                        <TextBlock.RenderTransform>
+                            <TranslateTransform/>
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
                     <TextBlock x:Name="CompactLyric" HorizontalAlignment="Center" VerticalAlignment="Center"
                                FontSize="12" FontWeight="SemiBold" Foreground="#F2FFFFFF"
-                               TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+                               TextTrimming="CharacterEllipsis" Visibility="Collapsed">
+                        <TextBlock.RenderTransform>
+                            <TranslateTransform/>
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
 
                 </Grid>
 
@@ -256,10 +268,10 @@
                         <ColumnDefinition/>
                     </Grid.ColumnDefinitions>
                     <Border Width="42" Height="42" CornerRadius="12" BorderThickness="1.5"
-                            BorderBrush="{StaticResource AccentGradient}" Background="#1AFFFFFF">
+                            BorderBrush="{DynamicResource AccentGradient}" Background="#1AFFFFFF">
                         <Grid>
                             <TextBlock x:Name="PeekGlyph" FontFamily="{StaticResource Icons}" FontSize="18"
-                                       Foreground="{StaticResource AccentBrush}"
+                                       Foreground="{DynamicResource AccentBrush}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <Border CornerRadius="10">
                                 <Border.Background>
@@ -275,7 +287,7 @@
                         <!-- Ses / parlaklık düzeyi -->
                         <Grid x:Name="PeekLevel" Height="5" Margin="0,7,0,0" Visibility="Collapsed">
                             <Border Background="#24FFFFFF" CornerRadius="2.5"/>
-                            <Border x:Name="PeekLevelFill" Background="White" CornerRadius="2.5" HorizontalAlignment="Left" Width="0"/>
+                            <Border x:Name="PeekLevelFill" Background="{DynamicResource AccentBrush}" CornerRadius="2.5" HorizontalAlignment="Left" Width="0"/>
                         </Grid>
                     </StackPanel>
                 </Grid>
@@ -339,13 +351,17 @@
                                              Tag="shelf" ToolTip="Dosya rafı">
                                     <TextBlock Text="&#xE8B7;"/>
                                 </RadioButton>
+                                <RadioButton x:Name="TabLaunch" Style="{StaticResource IconTab}" Checked="Tab_Checked"
+                                             Tag="launch" ToolTip="Kısayollar">
+                                    <TextBlock Text="&#xE8FC;"/>
+                                </RadioButton>
                                 <RadioButton x:Name="TabSystem" Style="{StaticResource IconTab}" Checked="Tab_Checked"
                                              Tag="system" ToolTip="Sistem">
                                     <TextBlock Text="&#xE9D9;"/>
                                 </RadioButton>
                                 <RadioButton x:Name="TabNotif" Style="{StaticResource IconTab}" Checked="Tab_Checked"
                                              Tag="notif" ToolTip="Bildirimler">
-                                    <Grid Width="32" Height="28">
+                                    <Grid Width="30" Height="28">
                                         <TextBlock Text="&#xEA8F;" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         <Border x:Name="NotifBadge" Background="#FF4D6D" CornerRadius="7" MinWidth="14" Height="14"
                                                 Padding="3,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-1,2,0"
@@ -377,7 +393,7 @@
                                     BorderBrush="#1FFFFFFF" BorderThickness="1">
                                 <Grid>
                                     <TextBlock x:Name="MediaArtGlyph" Text="&#xEC4F;" FontFamily="{StaticResource Icons}"
-                                               FontSize="34" Foreground="{StaticResource AccentBrush}" Opacity="0.7"
+                                               FontSize="34" Foreground="{DynamicResource AccentBrush}" Opacity="0.7"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     <Border CornerRadius="21">
                                         <Border.Background>
@@ -421,7 +437,7 @@
                                     <Grid x:Name="ProgressTrack" Height="14" Background="Transparent">
                                         <Border x:Name="TrackBg" Height="4" Background="#24FFFFFF" CornerRadius="2"
                                                 VerticalAlignment="Center"/>
-                                        <Border x:Name="ProgressFill" Height="4" Background="White" CornerRadius="2"
+                                        <Border x:Name="ProgressFill" Height="4" Background="{DynamicResource AccentBrush}" CornerRadius="2"
                                                 HorizontalAlignment="Left" VerticalAlignment="Center" Width="0"/>
                                         <Ellipse x:Name="SeekKnob" Width="12" Height="12" Fill="White"
                                                  HorizontalAlignment="Left" VerticalAlignment="Center"
@@ -492,7 +508,7 @@
                             <StackPanel x:Name="BtEmpty" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Border Width="44" Height="44" CornerRadius="22" Background="#1AFFFFFF" HorizontalAlignment="Center">
                                     <TextBlock Text="&#xE702;" FontFamily="{StaticResource Icons}" FontSize="19"
-                                               Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center"
                                                VerticalAlignment="Center"/>
                                 </Border>
                                 <TextBlock Text="Eşleştirilmiş Bluetooth cihazı yok" Foreground="#80FFFFFF"
@@ -748,7 +764,7 @@
                             </ScrollViewer>
                             <StackPanel x:Name="LyricsEmpty" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <TextBlock Text="&#xE8D2;" FontFamily="{StaticResource Icons}" FontSize="22"
-                                           Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" Opacity="0.7"/>
+                                           Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Opacity="0.7"/>
                                 <TextBlock x:Name="LyricsStatus" Foreground="#80FFFFFF" FontSize="12" Margin="0,6,0,0"
                                            HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="360"/>
                             </StackPanel>
@@ -776,7 +792,7 @@
                                                VerticalAlignment="Center"/>
                                     <Grid Grid.Row="2" Height="4" Margin="0,0,0,10">
                                         <Border Background="#24FFFFFF" CornerRadius="2"/>
-                                        <Border x:Name="TimerFill" Background="White" CornerRadius="2" HorizontalAlignment="Left" Width="0"/>
+                                        <Border x:Name="TimerFill" Background="{DynamicResource AccentBrush}" CornerRadius="2" HorizontalAlignment="Left" Width="0"/>
                                     </Grid>
                                     <StackPanel Grid.Row="3" Orientation="Horizontal">
                                         <Button x:Name="TimerPlayBtn" Style="{StaticResource PlayBtn}" Content="&#xE768;"
@@ -795,16 +811,35 @@
                                     <Button Style="{StaticResource PillBtn}" Tag="15" Content="15 dk" Margin="0,0,6,6" Click="TimerPreset_Click"/>
                                     <Button Style="{StaticResource PillBtn}" Tag="30" Content="30 dk" Margin="0,0,6,6" Click="TimerPreset_Click"/>
                                     <Button Style="{StaticResource PillBtn}" Tag="60" Content="1 sa" Margin="0,0,6,6" Click="TimerPreset_Click"/>
+                                    <Button Style="{StaticResource PillBtn}" Content="+1 dk" Margin="0,0,6,6" Click="TimerAdd_Click"/>
                                 </WrapPanel>
-                                <Button Style="{StaticResource PillBtn}" Content="+1 dk" HorizontalAlignment="Left" Margin="0,0,0,12"
-                                        Click="TimerAdd_Click"/>
-                                <Button Style="{StaticResource PillBtn}" HorizontalAlignment="Left" Click="Pomodoro_Click">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE916;" FontFamily="{StaticResource Icons}" FontSize="10"
-                                                   VerticalAlignment="Center" Margin="0,1,6,0"/>
-                                        <TextBlock x:Name="PomodoroText" Text="Pomodoro"/>
-                                    </StackPanel>
-                                </Button>
+                                <TextBlock Text="Diğer" Style="{StaticResource Caption}" Margin="2,4,0,6"/>
+                                <WrapPanel>
+                                    <Button Style="{StaticResource PillBtn}" Margin="0,0,6,6" Click="Pomodoro_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE916;" FontFamily="{StaticResource Icons}" FontSize="10"
+                                                       VerticalAlignment="Center" Margin="0,1,6,0"/>
+                                            <TextBlock x:Name="PomodoroText" Text="Pomodoro"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource PillBtn}" Margin="0,0,6,6" Click="Stopwatch_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE916;" FontFamily="{StaticResource Icons}" FontSize="10"
+                                                       VerticalAlignment="Center" Margin="0,1,6,0"/>
+                                            <TextBlock Text="Kronometre"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="LapBtn" Style="{StaticResource PillBtn}" Margin="0,0,6,6" Click="Lap_Click"
+                                            Visibility="Collapsed">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE7C1;" FontFamily="{StaticResource Icons}" FontSize="10"
+                                                       VerticalAlignment="Center" Margin="0,1,6,0"/>
+                                            <TextBlock Text="Tur"/>
+                                        </StackPanel>
+                                    </Button>
+                                </WrapPanel>
+                                <TextBlock x:Name="LapText" Style="{StaticResource Caption}" FontSize="10.5" Margin="2,2,0,0"
+                                           TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
                             </StackPanel>
                         </Grid>
 
@@ -870,7 +905,7 @@
                             </ScrollViewer>
                             <StackPanel x:Name="CalendarEmpty" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <TextBlock Text="&#xE787;" FontFamily="{StaticResource Icons}" FontSize="22"
-                                           Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" Opacity="0.7"/>
+                                           Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Opacity="0.7"/>
                                 <TextBlock x:Name="CalendarProblem" Foreground="#80FFFFFF" FontSize="12" Margin="0,6,0,8"
                                            HorizontalAlignment="Center"/>
                                 <Button x:Name="CalendarAccessBtn" Style="{StaticResource PillBtn}" Content="Ayarları aç"
@@ -900,12 +935,20 @@
                                                     MouseLeftButtonUp="ClipItem_Click">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
                                                         <ColumnDefinition/>
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <TextBlock Text="{Binding Preview}" FontSize="12" TextTrimming="CharacterEllipsis"
-                                                               VerticalAlignment="Center"/>
-                                                    <TextBlock Grid.Column="1" Text="{Binding Time}" FontSize="10" Foreground="#66FFFFFF"
+                                                    <!-- Resim kopyalandıysa küçük resmi -->
+                                                    <Border Width="48" Height="30" CornerRadius="6" Margin="0,0,10,0"
+                                                            Visibility="{Binding ThumbVisibility}">
+                                                        <Border.Background>
+                                                            <ImageBrush ImageSource="{Binding Thumb}" Stretch="UniformToFill"/>
+                                                        </Border.Background>
+                                                    </Border>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Preview}" FontSize="12"
+                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="2" Text="{Binding Time}" FontSize="10" Foreground="#66FFFFFF"
                                                                VerticalAlignment="Center" Margin="10,0,0,0"/>
                                                 </Grid>
                                             </Border>
@@ -915,7 +958,7 @@
                             </ScrollViewer>
                             <StackPanel x:Name="ClipEmpty" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <TextBlock Text="&#xE77F;" FontFamily="{StaticResource Icons}" FontSize="22"
-                                           Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" Opacity="0.7"/>
+                                           Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Opacity="0.7"/>
                                 <TextBlock x:Name="ClipEmptyText" Text="Kopyaladığınız metinler burada görünür" Foreground="#80FFFFFF"
                                            FontSize="12" Margin="0,6,0,0" HorizontalAlignment="Center"/>
                             </StackPanel>
@@ -962,7 +1005,7 @@
                             </ScrollViewer>
                             <StackPanel x:Name="ShelfEmpty" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource Icons}" FontSize="22"
-                                           Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" Opacity="0.7"/>
+                                           Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Opacity="0.7"/>
                                 <TextBlock Text="Dosyaları çentiğe sürükleyip bırakın" Foreground="#80FFFFFF" FontSize="12"
                                            Margin="0,6,0,0" HorizontalAlignment="Center"/>
                             </StackPanel>
@@ -974,6 +1017,57 @@
                                     <TextBlock Text="&#xE894;" FontFamily="{StaticResource Icons}" FontSize="10"
                                                VerticalAlignment="Center" Margin="0,1,5,0"/>
                                     <TextBlock Text="Temizle"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+
+                        <!-- Kısayollar: kullanıcının eklediği uygulama / dosya / klasör / web adresleri -->
+                        <Grid x:Name="LaunchPanel" Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <ScrollViewer VerticalScrollBarVisibility="Hidden">
+                                <ItemsControl x:Name="LaunchList">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource ListCard}" Width="84" Height="80" Margin="0,0,6,6"
+                                                    Padding="6" Cursor="Hand" ToolTip="{Binding Target}"
+                                                    MouseLeftButtonUp="LaunchItem_Click">
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <Grid Width="32" Height="32" HorizontalAlignment="Center">
+                                                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" FontSize="22"
+                                                                   Foreground="{DynamicResource AccentBrush}"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        <Image Source="{Binding Icon}"/>
+                                                    </Grid>
+                                                    <TextBlock Text="{Binding Name}" FontSize="10.5" Margin="0,5,0,0"
+                                                               HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <StackPanel x:Name="LaunchEmpty" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock Text="&#xE8FC;" FontFamily="{StaticResource Icons}" FontSize="22"
+                                           Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Opacity="0.7"/>
+                                <TextBlock Text="Sık açtığınız uygulama, klasör ve siteleri ekleyin" Foreground="#80FFFFFF"
+                                           FontSize="12" Margin="0,6,0,8" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                            <TextBlock Grid.Row="1" Text="Tıkla aç · Ayarlar › Sekmeler'den düzenle"
+                                       Style="{StaticResource Caption}" FontSize="10.5" VerticalAlignment="Center" Margin="2,4,0,0"/>
+                            <Button Grid.Row="1" Style="{StaticResource PillBtn}" HorizontalAlignment="Right" Margin="0,4,0,0"
+                                    Click="OpenShortcutSettings_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE710;" FontFamily="{StaticResource Icons}" FontSize="10"
+                                               VerticalAlignment="Center" Margin="0,1,5,0"/>
+                                    <TextBlock Text="Ekle"/>
                                 </StackPanel>
                             </Button>
                         </Grid>
@@ -1041,16 +1135,24 @@
                                                         <ColumnDefinition/>
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <Button Grid.Column="2" Style="{StaticResource HeaderIconBtn}" Width="24" Height="24"
-                                                            FontSize="10" VerticalAlignment="Top" Margin="8,0,0,0"
-                                                            ToolTip="{DynamicResource MuteAppTip}" Click="NotifMuteApp_Click">
-                                                        <TextBlock Text="&#xE7ED;"/>
-                                                    </Button>
+                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top"
+                                                                Margin="8,0,0,0">
+                                                        <Button Style="{StaticResource HeaderIconBtn}" Width="24" Height="24"
+                                                                FontSize="10" ToolTip="{DynamicResource MuteAppTip}"
+                                                                Click="NotifMuteApp_Click">
+                                                            <TextBlock Text="&#xE7ED;"/>
+                                                        </Button>
+                                                        <Button Style="{StaticResource HeaderIconBtn}" Width="24" Height="24"
+                                                                FontSize="9" Margin="4,0,0,0" ToolTip="{DynamicResource DismissTip}"
+                                                                Click="NotifDismiss_Click">
+                                                            <TextBlock Text="&#xE711;"/>
+                                                        </Button>
+                                                    </StackPanel>
                                                     <Border Width="34" Height="34" CornerRadius="10" Background="#1AFFFFFF"
                                                             VerticalAlignment="Top">
                                                         <Grid>
                                                             <TextBlock Text="&#xEA8F;" FontFamily="{StaticResource Icons}" FontSize="13"
-                                                                       Foreground="{StaticResource AccentBrush}"
+                                                                       Foreground="{DynamicResource AccentBrush}"
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                             <Border CornerRadius="8" Margin="3" Background="Black"
                                                                     Visibility="{Binding IconVisibility}"/>
@@ -1081,7 +1183,7 @@
                             </ScrollViewer>
                             <StackPanel x:Name="NotifEmpty" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <TextBlock Text="&#xEA8F;" FontFamily="{StaticResource Icons}" FontSize="22"
-                                           Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" Opacity="0.7"/>
+                                           Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Opacity="0.7"/>
                                 <TextBlock Text="Yeni bildirim yok" Foreground="#80FFFFFF" FontSize="12" Margin="0,6,0,0"
                                            HorizontalAlignment="Center"/>
                             </StackPanel>
@@ -1098,7 +1200,7 @@
                             <StackPanel x:Name="TeamsHint" Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Left"
                                         VerticalAlignment="Center" Margin="0,4,90,0" Visibility="Collapsed">
                                 <TextBlock Text="&#xE946;" FontFamily="{StaticResource Icons}" FontSize="11"
-                                           Foreground="{StaticResource AccentBrush}" VerticalAlignment="Top" Margin="0,1,6,0"/>
+                                           Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="0,1,6,0"/>
                                 <TextBlock FontSize="10.5" Foreground="#99FFFFFF" TextWrapping="Wrap" MaxWidth="300">
                                     Teams bildirimleri için: Teams › Ayarlar › Bildirimler › Bildirim stili › <Run FontWeight="SemiBold" Foreground="White">Windows</Run>
                                 </TextBlock>

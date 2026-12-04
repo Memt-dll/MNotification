@@ -6,20 +6,35 @@ namespace MNotification.Services;
 /// <summary>Geri sayım zamanlayıcısı ve Pomodoro (odak / mola döngüsü). Tüm ekranlar aynı zamanlayıcıyı paylaşır.</summary>
 public sealed class TimerService
 {
-    public enum Phase { None, Countdown, Focus, Break }
+    public enum Phase { None, Countdown, Focus, Break, Stopwatch }
 
     private readonly DispatcherTimer _tick;
     private readonly AppSettings _settings;
     private DateTime _endsAt;
     private TimeSpan _remainingWhenPaused;
+    // Kronometre: başlangıç anı ve duraklatıldığında geçen süre
+    private DateTime _startedAt;
+    private TimeSpan _elapsedWhenPaused;
 
     public Phase Current { get; private set; } = Phase.None;
     public bool Running { get; private set; }
     public TimeSpan Total { get; private set; }
     public int PomodoroRound { get; private set; }
 
-    public TimeSpan Remaining => Current == Phase.None ? TimeSpan.Zero
+    public TimeSpan Remaining => Current is Phase.None or Phase.Stopwatch ? TimeSpan.Zero
         : Running ? Max0(_endsAt - DateTime.Now) : _remainingWhenPaused;
+
+    /// <summary>Kronometrede geçen süre.</summary>
+    public TimeSpan Elapsed => Current != Phase.Stopwatch ? TimeSpan.Zero
+        : Running ? DateTime.Now - _startedAt : _elapsedWhenPaused;
+
+    public bool IsStopwatch => Current == Phase.Stopwatch;
+
+    /// <summary>Ekranda gösterilecek süre: kronometrede geçen, diğerlerinde kalan.</summary>
+    public TimeSpan Shown => IsStopwatch ? Elapsed : Remaining;
+
+    /// <summary>Kronometrenin kaydedilen turları (en yenisi başta).</summary>
+    public List<TimeSpan> Laps { get; } = new();
 
     public bool Active => Current != Phase.None;
 
@@ -42,6 +57,30 @@ public sealed class TimerService
         Begin(length);
     }
 
+    /// <summary>Sıfırdan sayan kronometre.</summary>
+    public void StartStopwatch()
+    {
+        Current = Phase.Stopwatch;
+        PomodoroRound = 0;
+        Laps.Clear();
+        Total = TimeSpan.Zero;
+        _startedAt = DateTime.Now;
+        _elapsedWhenPaused = TimeSpan.Zero;
+        Running = true;
+        _tick.Stop();
+        _tick.Start();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Kronometrede tur kaydeder (en fazla 20).</summary>
+    public void Lap()
+    {
+        if (!IsStopwatch) return;
+        Laps.Insert(0, Elapsed);
+        if (Laps.Count > 20) Laps.RemoveAt(Laps.Count - 1);
+        Changed?.Invoke();
+    }
+
     public void StartPomodoro()
     {
         PomodoroRound = 1;
@@ -53,6 +92,7 @@ public sealed class TimerService
     public void Add(TimeSpan t)
     {
         if (!Active) { StartCountdown(t); return; }
+        if (IsStopwatch) return;
         Total += t;
         if (Running) _endsAt += t; else _remainingWhenPaused += t;
         Changed?.Invoke();
@@ -64,12 +104,14 @@ public sealed class TimerService
         if (Running)
         {
             _remainingWhenPaused = Remaining;
+            _elapsedWhenPaused = Elapsed;
             Running = false;
             _tick.Stop();
         }
         else
         {
             _endsAt = DateTime.Now + _remainingWhenPaused;
+            _startedAt = DateTime.Now - _elapsedWhenPaused;
             Running = true;
             _tick.Start();
         }
@@ -97,7 +139,7 @@ public sealed class TimerService
 
     private void OnTick()
     {
-        if (Remaining > TimeSpan.Zero) { Changed?.Invoke(); return; }
+        if (IsStopwatch || Remaining > TimeSpan.Zero) { Changed?.Invoke(); return; }
 
         System.Media.SystemSounds.Asterisk.Play();
         switch (Current)
@@ -125,6 +167,7 @@ public sealed class TimerService
         Phase.Focus => L("Odak · {0}. tur", PomodoroRound),
         Phase.Break => L("Mola"),
         Phase.Countdown => L("Zamanlayıcı"),
+        Phase.Stopwatch => Laps.Count > 0 ? L("Kronometre · {0} tur", Laps.Count) : L("Kronometre"),
         _ => L("Zamanlayıcı"),
     };
 

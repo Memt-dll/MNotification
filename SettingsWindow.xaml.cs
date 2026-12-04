@@ -176,6 +176,17 @@ public partial class SettingsWindow : Window
         Scroller.ScrollToTop();
     }
 
+    /// <summary>Sayfayı adıyla açar ("look", "tabs", "behavior", "weather", "update").</summary>
+    public void ShowPage(string page)
+    {
+        var nav = page switch
+        {
+            "tabs" => NavTabs, "behavior" => NavBehavior, "weather" => NavWeather, "update" => NavUpdate, _ => NavLook
+        };
+        nav.IsChecked = true;
+        ShowPage(nav);
+    }
+
     private void FillDisplays()
     {
         var monitors = Monitors.GetAll();
@@ -234,8 +245,12 @@ public partial class SettingsWindow : Window
         LyricsToggle.IsChecked = _settings.LyricsEnabled;
         ClipToggle.IsChecked = _settings.ClipboardHistory;
         MicHotkeyToggle.IsChecked = _settings.MicHotkey;
+        NetworkToggle.IsChecked = _settings.NetworkAlerts;
+        ScreenshotToggle.IsChecked = _settings.ScreenshotAlerts;
         FocusCombo.SelectedItem = _settings.PomodoroFocus;
         BreakCombo.SelectedItem = _settings.PomodoroBreak;
+        BuildAccentList();
+        BuildShortcutList();
         BuildTabsList();
         BuildMutedList();
         BuildAllowedList();
@@ -353,6 +368,8 @@ public partial class SettingsWindow : Window
         else if (sender == LyricsToggle) _settings.LyricsEnabled = LyricsToggle.IsChecked == true;
         else if (sender == ClipToggle) _settings.ClipboardHistory = ClipToggle.IsChecked == true;
         else if (sender == MicHotkeyToggle) _settings.MicHotkey = MicHotkeyToggle.IsChecked == true;
+        else if (sender == NetworkToggle) _settings.NetworkAlerts = NetworkToggle.IsChecked == true;
+        else if (sender == ScreenshotToggle) _settings.ScreenshotAlerts = ScreenshotToggle.IsChecked == true;
         Save();
         LoadValues();
     }
@@ -393,6 +410,7 @@ public partial class SettingsWindow : Window
         ["clipboard"] = ("", "Kopyalananlar"),
         ["shelf"] = ("", "Dosya rafı"),
         ["system"] = ("", "Sistem"),
+        ["launch"] = ("", "Kısayollar"),
     };
 
     /// <summary>Sekme listesini (sıra okları + açma anahtarı) yeniden çizer.</summary>
@@ -472,6 +490,155 @@ public partial class SettingsWindow : Window
         if (FocusCombo.SelectedItem is int f) _settings.PomodoroFocus = f;
         if (BreakCombo.SelectedItem is int b) _settings.PomodoroBreak = b;
         Save();
+    }
+
+    // ---------------------------------------------------------------- vurgu rengi
+
+    /// <summary>Renk örneklerini (yuvarlak düğmeler) çizer; seçili olanın çevresinde halka olur.</summary>
+    private void BuildAccentList()
+    {
+        AccentList.Children.Clear();
+        foreach (var (value, label, swatch) in Accents.Choices)
+        {
+            bool selected = _settings.Accent == value;
+            var dot = new Border
+            {
+                Width = 22, Height = 22, CornerRadius = new CornerRadius(11),
+                Background = new SolidColorBrush(swatch),
+            };
+            var ring = new Border
+            {
+                Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Margin = new Thickness(0, 0, 6, 0),
+                BorderThickness = new Thickness(2), Child = dot, Cursor = System.Windows.Input.Cursors.Hand,
+                Background = Brushes.Transparent, ToolTip = L(label),
+            };
+            if (selected) ring.SetResourceReference(Border.BorderBrushProperty, "Ink");
+            else ring.BorderBrush = Brushes.Transparent;
+            if (value == "Windows")
+                dot.Child = new TextBlock
+                {
+                    Text = "", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 10, Foreground = Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                };
+            ring.MouseLeftButtonUp += (_, _) =>
+            {
+                _settings.Accent = value;
+                Save();
+                BuildAccentList();
+            };
+            AccentList.Children.Add(ring);
+        }
+    }
+
+    // ---------------------------------------------------------------- kısayollar
+
+    private void BuildShortcutList()
+    {
+        ShortcutList.Children.Clear();
+        ShortcutEmpty.Visibility = _settings.Shortcuts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShortcutAddBox.IsEnabled = _settings.Shortcuts.Count < AppSettings.MaxShortcuts;
+        ShortcutAddBox.Opacity = ShortcutAddBox.IsEnabled ? 1 : 0.45;
+        for (int i = 0; i < _settings.Shortcuts.Count; i++)
+        {
+            var s = _settings.Shortcuts[i];
+            int index = i;
+            var item = LaunchItem.From(s);
+            var row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            FrameworkElement icon = item.Icon != null
+                ? new Image { Source = item.Icon, Width = 20, Height = 20 }
+                : new TextBlock { Text = item.Glyph, FontFamily = (FontFamily)FindResource("Icons"), FontSize = 15 };
+            icon.Margin = new Thickness(6, 0, 12, 0);
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            if (icon is TextBlock ti) ti.SetResourceReference(TextBlock.ForegroundProperty, "Sub");
+
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var name = new TextBlock { Text = s.Name, FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis };
+            name.SetResourceReference(TextBlock.ForegroundProperty, "Ink");
+            var target = new TextBlock { Text = s.Target, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis };
+            target.SetResourceReference(TextBlock.ForegroundProperty, "Sub");
+            text.Children.Add(name);
+            text.Children.Add(target);
+            Grid.SetColumn(text, 1);
+
+            Button Ghost(string glyph, string tip, int col, bool enabled, Action click)
+            {
+                var b = new Button
+                {
+                    Content = new TextBlock { Text = glyph, FontFamily = (FontFamily)FindResource("Icons"), FontSize = 11 },
+                    Style = (Style)FindResource("GhostButton"), IsEnabled = enabled, Margin = new Thickness(2, 0, 2, 0),
+                    ToolTip = tip, Padding = new Thickness(0)
+                };
+                b.Click += (_, _) => click();
+                Grid.SetColumn(b, col);
+                return b;
+            }
+
+            void Move(int delta)
+            {
+                var list = _settings.Shortcuts;
+                (list[index], list[index + delta]) = (list[index + delta], list[index]);
+                Save();
+                BuildShortcutList();
+            }
+
+            row.Children.Add(icon);
+            row.Children.Add(text);
+            row.Children.Add(Ghost("", L("Yukarı taşı"), 2, index > 0, () => Move(-1)));
+            row.Children.Add(Ghost("", L("Aşağı taşı"), 3, index < _settings.Shortcuts.Count - 1, () => Move(+1)));
+            row.Children.Add(Ghost("", L("Kaldır"), 4, true, () =>
+            {
+                _settings.Shortcuts.RemoveAt(index);
+                Save();
+                BuildShortcutList();
+            }));
+            ShortcutList.Children.Add(row);
+        }
+    }
+
+    private void AddShortcut(string target)
+    {
+        target = target.Trim().Trim('"');
+        if (target.Length == 0 || _settings.Shortcuts.Count >= AppSettings.MaxShortcuts) return;
+        if (_settings.Shortcuts.Any(s => string.Equals(s.Target, target, StringComparison.OrdinalIgnoreCase))) return;
+        _settings.Shortcuts.Add(new Shortcut { Name = LaunchItem.NameFor(target), Target = target });
+        ShortcutBox.Text = "";
+        Save();
+        BuildShortcutList();
+    }
+
+    private void ShortcutAdd_Click(object sender, RoutedEventArgs e) => AddShortcut(ShortcutBox.Text);
+
+    private void ShortcutBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Enter) return;
+        e.Handled = true;
+        AddShortcut(ShortcutBox.Text);
+    }
+
+    private void ShortcutBox_TextChanged(object sender, TextChangedEventArgs e)
+        => ShortcutPlaceholder.Visibility = ShortcutBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    private void ShortcutFile_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = L("Uygulamalar ve dosyalar") + "|*.*",
+            DereferenceLinks = false, // .lnk kısayolu olduğu gibi kalsın (Başlat menüsündeki uygulamalar)
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu),
+        };
+        if (dlg.ShowDialog(this) == true) AddShortcut(dlg.FileName);
+    }
+
+    private void ShortcutFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog();
+        if (dlg.ShowDialog(this) == true) AddShortcut(dlg.FolderName);
     }
 
     // ---------------------------------------------------------------- bildirim gelebilecek uygulamalar

@@ -38,7 +38,12 @@ Kaldırmak için: **Ayarlar › Uygulamalar › MNotification › Kaldır**.
 - **Caps Lock / Num Lock:** Tuşa basınca açık mı kapalı mı olduğu çentikte görünür.
 - **USB sürücüler:** USB bellek ya da harici disk takılınca çentikte adı ve boş alanı görünür, tıklayınca açılır. Çıkarılınca da haber verir.
 - **İndirmeler:** İndirilenler klasörüne bir dosya inince çentikte görünür ve dosya rafına eklenir. Tıklayınca klasörde gösterir.
-- **Bildirimler:** Windows bildirimleri çentikte kısa süre görünür ve listede birikir.
+- **Bildirimler:** Windows bildirimleri çentikte kısa süre görünür ve listede birikir. Listedeki ✕ ile bildirim Windows bildirim merkezinden de kaldırılır.
+- **Ekran görüntüleri:** Win+Shift+S ya da Win+PrtScn ile alınan görüntü çentikte küçük resimle görünür; kaydedilenler dosya rafına eklenir. Kopyalananlar listesi resimleri de tutar (son 4 resim, yalnızca bellekte).
+- **Ağ:** İnternet bağlantısı kopunca, geri gelince ya da başka bir Wi-Fi ağına geçince çentikte uyarı.
+- **Kronometre:** Zamanlayıcı sekmesinde, tur kaydıyla.
+- **Kısayollar sekmesi:** Sık açılan uygulama, klasör ve web adresleri (en fazla 12); Ayarlar › Sekmeler'den eklenir.
+- **Vurgu rengi:** Çentiğin vurgu rengi (krem, mavi, mor, pembe, turuncu, yeşil, turkuaz ya da Windows vurgu rengi).
 - **Gizleme:** `Ctrl` + `Win` tuşlarına birlikte basıp bırakınca çentik yukarı kayarak gizlenir. Gizliyken fareyi ekranın üst kenarına götürünce aşağı iner. Bildirimler gizliyken de görünür.
 - **Sistem tepsisi:** Saatin yanındaki MNotification ikonuna tıklayınca ayarlar açılır, sağ tıkla menü çıkar (çentiğe sağ tıklamak da aynı menüyü açar).
 - **Ayarlar penceresi:** gösterileceği ekran, yazı tipi, çentik boyutu (%80 – %140), bilgisayar açılınca başlat, çentiği gizle, Ctrl + Win kısayolu, tam ekranda gizle, otomatik güncelleme.

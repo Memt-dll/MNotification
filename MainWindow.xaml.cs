@@ -78,6 +78,7 @@ public partial class MainWindow : Window
         // Liste şablonlarındaki ipuçları (şablonlar sonradan oluştuğu için kaynaktan, çevrilmiş olarak)
         Resources["MuteAppTip"] = L("Bu uygulamanın bildirimlerini çentikte gösterme");
         Resources["OpenAppTip"] = L("Uygulamayı aç");
+        Resources["DismissTip"] = L("Kapat (Windows bildirim merkezinden de kaldırır)");
 
         _lyricsTimer = MakeTimer(300, UpdateLyricsLine, repeat: true);
         _controlTimer = MakeTimer(2000, () => _ = _host.Audio.RefreshAppsAsync(), repeat: true);
@@ -170,6 +171,7 @@ public partial class MainWindow : Window
 
         Translate(this);
         ApplyTabs();
+        UpdateLaunch();
         UpdateTimerUi();
         UpdateCalendarUi();
         UpdatePrivacy();
@@ -218,6 +220,7 @@ public partial class MainWindow : Window
         CalendarList.ItemsSource = null;
         ClipList.ItemsSource = null;
         ShelfList.ItemsSource = null;
+        LaunchList.ItemsSource = null;
         OutputList.ItemsSource = null;
         AppVolumeList.ItemsSource = null;
     }
@@ -240,6 +243,7 @@ public partial class MainWindow : Window
         ApplyShape();
         UpdateWeather();
         ApplyTabs();
+        UpdateLaunch();
         UpdatePrivacy();
         bool clockWas = CompactClock.Visibility == Visibility.Visible;
         bool mutedWas = CompactMuted.Visibility == Visibility.Visible;
@@ -781,6 +785,7 @@ public partial class MainWindow : Window
         CalendarPanel.Visibility = Vis(TabCalendar.IsChecked == true);
         ClipPanel.Visibility = Vis(TabClipboard.IsChecked == true);
         ShelfPanel.Visibility = Vis(TabShelf.IsChecked == true);
+        LaunchPanel.Visibility = Vis(TabLaunch.IsChecked == true);
         SysPanel.Visibility = Vis(TabSystem.IsChecked == true);
         ControlPanel.Visibility = Vis(TabControl.IsChecked == true);
         if (TabNotif.IsChecked == true)
@@ -864,6 +869,11 @@ public partial class MainWindow : Window
     {
         if (e.OriginalSource is DependencyObject d && FindParent<Button>(d) != null) return; // sustur butonu
         if ((sender as FrameworkElement)?.DataContext is NotifItem n) NotificationService.OpenApp(n);
+    }
+
+    private void NotifDismiss_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is NotifItem n) _host.DismissNotification(n);
     }
 
     private void NotifMuteApp_Click(object sender, RoutedEventArgs e)
@@ -967,14 +977,20 @@ public partial class MainWindow : Window
         var t = _host.Timer;
         bool wasActive = CompactTimer.Visibility == Visibility.Visible;
         CompactTimer.Visibility = Vis(t.Active);
-        string text = TimerService.Format(t.Remaining);
+        string text = TimerService.Format(t.Shown);
         CompactTimerText.Text = text;
         TimerBig.Text = t.Active ? text : "0:00";
         TimerPhase.Text = t.PhaseText;
         TimerPlayBtn.Content = t.Running ? "" : "";
         PomodoroText.Text = $"Pomodoro · {_settings.PomodoroFocus}/{_settings.PomodoroBreak}";
+        LapBtn.Visibility = Vis(t.IsStopwatch);
+        LapText.Visibility = Vis(t.IsStopwatch && t.Laps.Count > 0);
+        if (t.IsStopwatch && t.Laps.Count > 0)
+            LapText.Text = string.Join("  ·  ", t.Laps.Take(3).Select((l, i) => $"{t.Laps.Count - i}. {TimerService.Format(l)}"));
         double track = (TimerFill.Parent as FrameworkElement)?.ActualWidth ?? 0;
-        TimerFill.Width = t.Active && t.Total.TotalSeconds > 0
+        // Kronometrede çubuk her dakika dolup boşalır (saniye göstergesi)
+        TimerFill.Width = t.IsStopwatch ? track * (t.Elapsed.TotalSeconds % 60) / 60
+            : t.Active && t.Total.TotalSeconds > 0
             ? track * Math.Clamp(1 - t.Remaining.TotalSeconds / t.Total.TotalSeconds, 0, 1) : 0;
         if (wasActive != t.Active && _mode == Mode.Compact && IsLoaded) SetMode(Mode.Compact);
     }
@@ -987,6 +1003,8 @@ public partial class MainWindow : Window
 
     private void TimerAdd_Click(object sender, RoutedEventArgs e) => _host.Timer.Add(TimeSpan.FromMinutes(1));
     private void Pomodoro_Click(object sender, RoutedEventArgs e) => _host.Timer.StartPomodoro();
+    private void Stopwatch_Click(object sender, RoutedEventArgs e) => _host.Timer.StartStopwatch();
+    private void Lap_Click(object sender, RoutedEventArgs e) => _host.Timer.Lap();
     private void TimerStop_Click(object sender, RoutedEventArgs e) => _host.Timer.Stop();
 
     private void TimerPlay_Click(object sender, RoutedEventArgs e)
@@ -1106,6 +1124,29 @@ public partial class MainWindow : Window
 
     private void ShelfClear_Click(object sender, RoutedEventArgs e) => _host.Shelf.Clear();
 
+    // ---------------------------------------------------------------- kısayollar
+
+    private string _launchKey = "\0";
+
+    /// <summary>Kısayol düğmelerini ayardan yeniden kurar (yalnızca liste değiştiyse; simgeler dosyadan okunur).</summary>
+    private void UpdateLaunch()
+    {
+        string key = string.Join("\n", _settings.Shortcuts.Select(s => s.Name + "\t" + s.Target));
+        if (key == _launchKey) return;
+        _launchKey = key;
+        LaunchList.ItemsSource = _settings.Shortcuts.Select(LaunchItem.From).ToList();
+        LaunchEmpty.Visibility = Vis(_settings.Shortcuts.Count == 0);
+    }
+
+    private void LaunchItem_Click(object sender, MouseButtonEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not LaunchItem item) return;
+        SetMode(Mode.Compact);
+        AppHost.Launch(item.Source);
+    }
+
+    private void OpenShortcutSettings_Click(object sender, RoutedEventArgs e) => _host.OpenSettings("tabs");
+
     // ---------------------------------------------------------------- sistem
 
     private void UpdateStatsUi()
@@ -1180,17 +1221,50 @@ public partial class MainWindow : Window
         else _lyricsTimer.Stop();
     }
 
+    private int _lyricAnim;
+
     private void SetCompactLyric(string? text)
     {
         if (text == null)
         {
             CompactLyric.Visibility = Visibility.Collapsed;
+            CompactLyricOld.Visibility = Visibility.Collapsed;
             return;
         }
+        bool wasShown = CompactLyric.Visibility == Visibility.Visible && CompactLyric.Text.Length > 0;
         CompactLyric.Visibility = Visibility.Visible;
         if (text == CompactLyric.Text) return;
+
+        // İlk gösterimde (ör. çentik yeni açıldı) kaydırma yok, yalnızca yumuşak beliriş
+        if (!wasShown)
+        {
+            CompactLyric.Text = text;
+            ((TranslateTransform)CompactLyric.RenderTransform).BeginAnimation(TranslateTransform.YProperty, null);
+            CompactLyric.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)));
+            return;
+        }
+
+        // Eski satır yukarı kayıp söner, yenisi aşağıdan yukarı akarak gelir (paneldeki söz listesi gibi)
+        var dur = TimeSpan.FromMilliseconds(380);
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        CompactLyricOld.Text = CompactLyric.Text;
+        CompactLyricOld.MaxWidth = CompactLyric.MaxWidth;
+        CompactLyricOld.Visibility = Visibility.Visible;
+        var oldMove = new DoubleAnimation(0, -16, dur) { EasingFunction = ease };
+        var oldFade = new DoubleAnimation(1, 0, dur) { EasingFunction = ease };
+        int token = ++_lyricAnim;
+        oldFade.Completed += (_, _) =>
+        {
+            // Bu arada yeni bir geçiş başladıysa onun eski satırını gizleme
+            if (token == _lyricAnim) CompactLyricOld.Visibility = Visibility.Collapsed;
+        };
+        ((TranslateTransform)CompactLyricOld.RenderTransform).BeginAnimation(TranslateTransform.YProperty, oldMove);
+        CompactLyricOld.BeginAnimation(OpacityProperty, oldFade);
+
         CompactLyric.Text = text;
-        CompactLyric.BeginAnimation(OpacityProperty, new DoubleAnimation(0.15, 1, TimeSpan.FromMilliseconds(260)));
+        ((TranslateTransform)CompactLyric.RenderTransform).BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(16, 0, dur) { EasingFunction = ease });
+        CompactLyric.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, dur) { EasingFunction = ease });
     }
 
     private void UpdateLyricsUi()

@@ -3,6 +3,13 @@ using System.Text.Json;
 
 namespace MNotification.Services;
 
+/// <summary>Kısayollar sekmesindeki bir düğme: uygulama, dosya, klasör ya da web adresi.</summary>
+public sealed class Shortcut
+{
+    public string Name { get; set; } = "";
+    public string Target { get; set; } = "";
+}
+
 /// <summary>Kullanıcı ayarları. %AppData%\MNotification\settings.json dosyasında saklanır.</summary>
 public sealed class AppSettings
 {
@@ -32,7 +39,20 @@ public sealed class AppSettings
 
     /// <summary>Çentik sekmelerinin kimlikleri, varsayılan sırayla.</summary>
     public static readonly string[] AllTabs =
-        { "media", "control", "lyrics", "bt", "notif", "weather", "timer", "calendar", "clipboard", "shelf", "system" };
+        { "media", "control", "lyrics", "bt", "notif", "weather", "timer", "calendar", "clipboard", "shelf", "launch", "system" };
+
+    public const string AccentDefault = "Default";
+    /// <summary>Çentikteki vurgu rengi: "Default" (krem), "Windows" (sistem vurgu rengi) ya da <see cref="Accents"/> adı.</summary>
+    public string Accent { get; set; } = AccentDefault;
+
+    /// <summary>Kısayollar sekmesindeki kullanıcı tanımlı uygulama / dosya / web adresi düğmeleri.</summary>
+    public List<Shortcut> Shortcuts { get; set; } = new();
+    public const int MaxShortcuts = 12;
+
+    /// <summary>Wi-Fi / ağ bağlantısı kopunca ya da gelince çentikte uyarı.</summary>
+    public bool NetworkAlerts { get; set; } = true;
+    /// <summary>Ekran görüntüsü alınınca (panoya ya da Ekran görüntüleri klasörüne) çentikte küçük resim.</summary>
+    public bool ScreenshotAlerts { get; set; } = true;
     /// <summary>Sekmelerin sırası (eksik olanlar sona eklenir).</summary>
     public List<string> TabOrder { get; set; } = AllTabs.ToList();
     /// <summary>Gizlenen sekmeler.</summary>
@@ -167,6 +187,9 @@ public sealed class AppSettings
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         PomodoroFocus = Math.Clamp(PomodoroFocus, 1, 120);
         PomodoroBreak = Math.Clamp(PomodoroBreak, 1, 60);
+        if (Accent != "Windows" && !Services.Accents.Names.Contains(Accent)) Accent = AccentDefault;
+        Shortcuts = (Shortcuts ?? new()).Where(s => s != null && !string.IsNullOrWhiteSpace(s.Target))
+            .Take(MaxShortcuts).ToList();
     }
 
     /// <summary>Ayarları bir dosyaya yedekler.</summary>
@@ -236,6 +259,10 @@ public sealed class AppSettings
         // Bilinen uygulamalar sıfırlanmaz: listede seçenek olarak kalmaları için
         PomodoroFocus = d.PomodoroFocus;
         PomodoroBreak = d.PomodoroBreak;
+        Accent = d.Accent;
+        NetworkAlerts = d.NetworkAlerts;
+        ScreenshotAlerts = d.ScreenshotAlerts;
+        // Kısayollar sıfırlanmaz: kullanıcının emeği, tek tek silinebilir
         // Dil sıfırlanmaz: yeniden başlatma gerektirir
         // Seçilen şehir sıfırlanmaz: kullanıcıyı yeniden aratmamak için korunur
         Save();

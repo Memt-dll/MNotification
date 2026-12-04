@@ -350,5 +350,57 @@ public static partial class Loc
         ["Son denetim: {0}"] = "Last checked: {0}",
         ["Henüz denetlenmedi"] = "Not checked yet",
         ["Geliştirme kopyası: arka planda kurulmaz, 'Güncelle' ile kurulur"] = "Development copy: doesn't install in the background, use 'Update'",
+
+        // ---- Kronometre
+        ["Kronometre"] = "Stopwatch",
+        ["Kronometre · {0} tur"] = "Stopwatch · {0} laps",
+        ["Tur"] = "Lap",
+        ["Diğer"] = "More",
+
+        // ---- Ağ
+        ["Kablolu ağ"] = "Wired network",
+        ["İnternet bağlantısı yok"] = "No internet connection",
+        ["{0} bağlantısı kesildi"] = "Disconnected from {0}",
+        ["Ağ bağlantısı kesildi"] = "Network disconnected",
+        ["Ağ değişti"] = "Network changed",
+        ["Ağ bağlantısı"] = "Network connection",
+        ["İnternet bağlantısı kopunca, geri gelince ya da başka bir Wi-Fi ağına geçince uyarır"] =
+            "Alerts when the internet connection drops, comes back or switches to another Wi-Fi network",
+
+        // ---- Ekran görüntüsü ve pano resimleri
+        ["Resim"] = "Image",
+        ["Görüntü panoya kopyalandı"] = "Image copied to clipboard",
+        ["kaydetmek için tıklayın"] = "click to save",
+        ["Ekran görüntüsü kaydedildi"] = "Screenshot saved",
+        ["Ekran görüntüleri"] = "Screenshots",
+        ["Win+Shift+S ya da Win+PrtScn ile alınan görüntüyü küçük resimle gösterir; kaydedilenler dosya rafına eklenir"] =
+            "Shows a thumbnail of screenshots taken with Win+Shift+S or Win+PrtScn; saved ones are added to the file shelf",
+
+        // ---- Bildirim kapatma
+        ["Kapat (Windows bildirim merkezinden de kaldırır)"] = "Dismiss (also removes it from the Windows notification center)",
+
+        // ---- Kısayollar
+        ["Kısayollar"] = "Shortcuts",
+        ["Ekle"] = "Add",
+        ["Sık açtığınız uygulama, klasör ve siteleri ekleyin"] = "Add the apps, folders and sites you open often",
+        ["Tıkla aç · Ayarlar › Sekmeler'den düzenle"] = "Click to open · edit in Settings › Tabs",
+        ["Kısayollar sekmesinde sık açtığınız uygulamalar, klasörler ve siteler görünür. En fazla 12 tane eklenebilir"] =
+            "The Shortcuts tab shows the apps, folders and sites you open often. Up to 12 can be added",
+        ["Web adresi ya da yol (ör. github.com, notepad.exe)"] = "Web address or path (e.g. github.com, notepad.exe)",
+        ["Uygulama ya da dosya seç"] = "Choose an app or file",
+        ["Klasör seç"] = "Choose a folder",
+        ["Uygulamalar ve dosyalar"] = "Apps and files",
+
+        // ---- Vurgu rengi
+        ["Vurgu rengi"] = "Accent color",
+        ["Ekolayzer, ilerleme çubuğu, okunmamış noktası ve simgeler"] = "Equalizer, progress bar, unread dot and icons",
+        ["Krem"] = "Cream",
+        ["Mavi"] = "Blue",
+        ["Mor"] = "Purple",
+        ["Pembe"] = "Pink",
+        ["Turuncu"] = "Orange",
+        ["Yeşil"] = "Green",
+        ["Turkuaz"] = "Teal",
+        ["Windows vurgu rengi"] = "Windows accent color",
     };
 }

@@ -663,6 +663,20 @@
                                 <Grid Margin="0,12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                        <TextBlock Text="Vurgu rengi" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Ekolayzer, ilerleme çubuğu, okunmamış noktası ve simgeler" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                    <WrapPanel x:Name="AccentList" Grid.Column="1" VerticalAlignment="Center" MaxWidth="290"/>
+                                </Grid>
+
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <Grid Margin="0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
                                         <ColumnDefinition Width="220"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center">
@@ -731,6 +745,46 @@
                         <TextBlock Text="Sıra ve görünürlük" Style="{StaticResource GroupTitle}"/>
                         <Border Style="{StaticResource Card}" Padding="12,6">
                             <StackPanel x:Name="TabsList"/>
+                        </Border>
+
+                        <TextBlock Text="Kısayollar" Style="{StaticResource GroupTitle}" Margin="4,10,0,8"/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel Margin="0,8">
+                                <TextBlock x:Name="ShortcutEmpty" Style="{StaticResource RowDesc}" Margin="0,4,0,8"
+                                           Text="Kısayollar sekmesinde sık açtığınız uygulamalar, klasörler ve siteler görünür. En fazla 12 tane eklenebilir"/>
+                                <StackPanel x:Name="ShortcutList"/>
+                                <StackPanel x:Name="ShortcutAddBox" Margin="0,8,0,4">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="ShortcutBox" Style="{StaticResource DarkText}" KeyDown="ShortcutBox_KeyDown"
+                                                 TextChanged="ShortcutBox_TextChanged"/>
+                                        <TextBlock x:Name="ShortcutPlaceholder" Text="Web adresi ya da yol (ör. github.com, notepad.exe)"
+                                                   Foreground="{DynamicResource Faint}" FontSize="13" Margin="12,0,0,0"
+                                                   VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                        <Button Grid.Column="1" Style="{StaticResource AccentButton}" Content="Ekle" Margin="8,0,0,0"
+                                                Click="ShortcutAdd_Click"/>
+                                    </Grid>
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <Button Style="{StaticResource GhostButton}" Click="ShortcutFile_Click" Margin="0,0,6,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE8E5;" FontFamily="{StaticResource Icons}" FontSize="12"
+                                                           VerticalAlignment="Center" Margin="0,1,6,0"/>
+                                                <TextBlock Text="Uygulama ya da dosya seç"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource GhostButton}" Click="ShortcutFolder_Click">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource Icons}" FontSize="12"
+                                                           VerticalAlignment="Center" Margin="0,1,6,0"/>
+                                                <TextBlock Text="Klasör seç"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
                         </Border>
 
                         <TextBlock Text="Sekme seçenekleri" Style="{StaticResource GroupTitle}" Margin="4,10,0,8"/>
@@ -917,6 +971,26 @@
                                     <StackPanel>
                                         <TextBlock Text="İndirmeler" Style="{StaticResource RowTitle}"/>
                                         <TextBlock Text="İndirilenler klasörüne dosya inince gösterir ve dosya rafına ekler"
+                                                   Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <CheckBox x:Name="ScreenshotToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
+                                    <StackPanel>
+                                        <TextBlock Text="Ekran görüntüleri" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Win+Shift+S ya da Win+PrtScn ile alınan görüntüyü küçük resimle gösterir; kaydedilenler dosya rafına eklenir"
+                                                   Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <CheckBox x:Name="NetworkToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
+                                    <StackPanel>
+                                        <TextBlock Text="Ağ bağlantısı" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="İnternet bağlantısı kopunca, geri gelince ya da başka bir Wi-Fi ağına geçince uyarır"
                                                    Style="{StaticResource RowDesc}"/>
                                     </StackPanel>
                                 </CheckBox>

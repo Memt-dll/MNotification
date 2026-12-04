@@ -53,6 +53,10 @@ public sealed class AppHost
     public AirplaneService Airplane { get; } = new();
     public UsbService Usb { get; } = new();
     public DownloadService Downloads { get; }
+    public NetworkService Network { get; }
+    public ScreenshotService Screenshots { get; }
+    /// <summary>Son ekran görüntüsü uyarısı: Ekran Alıntısı Aracı hem panoya koyar hem kaydeder, iki kez gösterilmesin.</summary>
+    private DateTime _lastShotPeek;
     private readonly GlobalHotkey _micHotkey = new(GlobalHotkey.MOD_CONTROL | GlobalHotkey.MOD_ALT, 0x4D /* M */);
     private readonly DispatcherTimer _weatherTimer;
     private string _weatherKey = "";
@@ -76,6 +80,8 @@ public sealed class AppHost
         Clipboard = new ClipboardService(Settings);
         Audio = new AudioService(ui);
         Downloads = new DownloadService(ui);
+        Network = new NetworkService(ui);
+        Screenshots = new ScreenshotService(ui);
         _weatherTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(30) };
         _weatherTimer.Tick += async (_, _) => await Weather.RefreshAsync();
 
@@ -193,6 +199,46 @@ public sealed class AppHost
                 "", icon) { Click = () => ShowInFolder(path) });
         };
 
+        // Ağ: bağlantı koptu / geldi / başka ağa geçildi
+        Network.Changed += (before, now) =>
+        {
+            string name = now.Name.Length > 0 ? now.Name : now.Wifi ? "Wi-Fi" : L("Kablolu ağ");
+            var item = !now.Online
+                ? new PeekItem(L("İnternet bağlantısı yok"),
+                    before.Name.Length > 0 ? L("{0} bağlantısı kesildi", before.Name) : L("Ağ bağlantısı kesildi"),
+                    NetworkService.Glyph(now), null) { Click = () => OpenUrl("ms-settings:network-status") }
+                : !before.Online
+                    ? new PeekItem(L("Bağlandı"), name, NetworkService.Glyph(now), null)
+                    : new PeekItem(L("Ağ değişti"), name, NetworkService.Glyph(now), null);
+            Peek(item);
+        };
+
+        // Ekran görüntüsü: panoya kopyalandı (Win+Shift+S) ya da klasöre kaydedildi (Win+PrtScn)
+        Clipboard.ImageCopied += (thumb, png, w, h) =>
+        {
+            if (DateTime.UtcNow - _lastShotPeek < TimeSpan.FromSeconds(3)) return;
+            _lastShotPeek = DateTime.UtcNow;
+            Peek(new PeekItem(L("Görüntü panoya kopyalandı"), $"{w}×{h} · " + L("kaydetmek için tıklayın"), "", thumb)
+            {
+                Click = () =>
+                {
+                    if (ClipboardService.SavePng(png) is { } path)
+                    {
+                        Shelf.Add(new[] { path });
+                        ShowInFolder(path);
+                    }
+                }
+            });
+        };
+        Screenshots.Saved += (path, thumb) =>
+        {
+            Shelf.Add(new[] { path });
+            if (DateTime.UtcNow - _lastShotPeek < TimeSpan.FromSeconds(3)) return;
+            _lastShotPeek = DateTime.UtcNow;
+            Peek(new PeekItem(L("Ekran görüntüsü kaydedildi"), System.IO.Path.GetFileName(path) + " · " + L("rafa eklendi"),
+                "", thumb) { Click = () => OpenUrl(path) });
+        };
+
         // Mikrofon kısayolu (Ctrl + Alt + M)
         _micHotkey.Pressed += ToggleMic;
 
@@ -205,9 +251,7 @@ public sealed class AppHost
         Privacy.SetEnabled(Settings.ShowPrivacyDots);
         Audio.Start();
         _micHotkey.SetEnabled(Settings.MicHotkey);
-        Clipboard.SetEnabled(Settings.ClipboardHistory);
-        Usb.Enabled = Settings.UsbAlerts;
-        Downloads.SetEnabled(Settings.DownloadAlerts && !Demo.On);
+        ApplyWatchers();
         await Media.StartAsync();
         _ = Calendar.StartAsync();
 
@@ -389,10 +433,8 @@ public sealed class AppHost
         UpdateTooltip();
         RebuildWindows();
         Privacy.SetEnabled(Settings.ShowPrivacyDots);
-        Clipboard.SetEnabled(Settings.ClipboardHistory);
         _micHotkey.SetEnabled(Settings.MicHotkey);
-        Usb.Enabled = Settings.UsbAlerts;
-        Downloads.SetEnabled(Settings.DownloadAlerts && !Demo.On);
+        ApplyWatchers();
         if (Settings.AutoUpdate && !Updates.IsStoreVersion && !_updateTimer.IsEnabled) _updateTimer.Start();
 
         // Hava durumu: açıldıysa ya da konum değiştiyse hemen yenile
@@ -410,6 +452,17 @@ public sealed class AppHost
                 _weatherTimer.Stop();
             }
         }
+    }
+
+    /// <summary>Ayara bağlı izleyicileri (pano, USB, indirmeler, ağ, ekran görüntüsü) ve vurgu rengini uygular.</summary>
+    private void ApplyWatchers()
+    {
+        Accents.Apply(Settings.Accent);
+        Clipboard.SetEnabled(Settings.ClipboardHistory, Settings.ScreenshotAlerts && !Demo.On);
+        Usb.Enabled = Settings.UsbAlerts;
+        Downloads.SetEnabled(Settings.DownloadAlerts && !Demo.On);
+        Network.SetEnabled(Settings.NetworkAlerts && !Demo.On);
+        Screenshots.SetEnabled(Settings.ScreenshotAlerts && !Demo.On);
     }
 
     private string WeatherKey() => $"{Settings.WeatherEnabled}|{Settings.WeatherLat}|{Settings.WeatherLon}";
@@ -443,6 +496,23 @@ public sealed class AppHost
         NotificationsChanged?.Invoke();
     }
 
+    /// <summary>Bildirimi listeden ve Windows bildirim merkezinden kaldırır.</summary>
+    public void DismissNotification(NotifItem n)
+    {
+        NotifItems.Remove(n);
+        Notifications.Dismiss(n);
+        NotificationsChanged?.Invoke();
+    }
+
+    /// <summary>Kısayollar sekmesindeki bir düğmeyi çalıştırır (uygulama, dosya, klasör ya da web adresi).</summary>
+    public static void Launch(Shortcut s)
+    {
+        string target = Environment.ExpandEnvironmentVariables(s.Target.Trim());
+        if (target.Length == 0) return;
+        if (LaunchItem.LooksLikeWebAddress(target)) target = "https://" + target; // "github.com" gibi yazılan adresler
+        OpenUrl(target);
+    }
+
     public void ClearNotifications()
     {
         NotifItems.Clear();
@@ -464,15 +534,20 @@ public sealed class AppHost
         Settings.Save();
     }
 
-    public void OpenSettings()
+    public void OpenSettings() => OpenSettings(null);
+
+    /// <param name="page">Açılacak sayfa ("tabs" gibi); null: son / ilk sayfa.</param>
+    public void OpenSettings(string? page)
     {
         if (_settingsWindow != null)
         {
             if (_settingsWindow.WindowState == WindowState.Minimized) _settingsWindow.WindowState = WindowState.Normal;
+            if (page != null) _settingsWindow.ShowPage(page);
             _settingsWindow.Activate();
             return;
         }
         _settingsWindow = new SettingsWindow(this);
+        if (page != null) _settingsWindow.ShowPage(page);
         _settingsWindow.Closed += (_, _) =>
         {
             _settingsWindow = null;
@@ -527,6 +602,8 @@ public sealed class AppHost
         Clipboard.Dispose();
         Audio.Dispose();
         Downloads.Dispose();
+        Network.Dispose();
+        Screenshots.Dispose();
         _micHotkey.Dispose();
         if (KeepAwake.Active) KeepAwake.Stop();
     }

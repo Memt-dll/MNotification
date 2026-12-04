@@ -12,6 +12,8 @@ public sealed class NotifItem
     public string Time { get; init; } = "";
     /// <summary>Bildirimi gönderen uygulamanın kimliği (tıklayınca uygulamayı açmak için).</summary>
     public string AppId { get; init; } = "";
+    /// <summary>Windows bildirim kimliği (bildirim merkezinden kaldırmak için; 0: yok).</summary>
+    public uint Id { get; init; }
     public ImageSource? Icon { get; init; }
     public System.Windows.Visibility IconVisibility =>
         Icon != null ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
@@ -59,6 +61,14 @@ public sealed class NotificationService
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
                 "explorer.exe", "shell:AppsFolder\\" + n.AppId) { UseShellExecute = true });
         }
+        catch (Exception ex) { App.LogError(ex); }
+    }
+
+    /// <summary>Bildirimi Windows bildirim merkezinden de kaldırır (izin varsa).</summary>
+    public void Dismiss(NotifItem n)
+    {
+        if (n.Id == 0 || _listener == null) return;
+        try { _listener.RemoveNotification(n.Id); }
         catch (Exception ex) { App.LogError(ex); }
     }
 
@@ -158,6 +168,7 @@ public sealed class NotificationService
         {
             App = app,
             AppId = appId,
+            Id = n.Id,
             Title = texts.FirstOrDefault() ?? app,
             Body = string.Join(" · ", texts.Skip(1)),
             Time = n.CreationTime.LocalDateTime.ToString("HH:mm"),
