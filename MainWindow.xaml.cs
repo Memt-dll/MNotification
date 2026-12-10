@@ -387,7 +387,8 @@ public partial class MainWindow : Window
         _mode = m;
         (double w, double h, double r, FrameworkElement view) = m switch
         {
-            Mode.Expanded => (ExpandedWidth, 236d, 30d, (FrameworkElement)ExpandedView),
+            // Üstteki 14 px fazlalık sekme şeridinin üstünde gezinen canavarın yeri
+            Mode.Expanded => (ExpandedWidth, 250d, 30d, (FrameworkElement)ExpandedView),
             Mode.Peek => (384d, PeekLevel.Visibility == Visibility.Visible ? 74d : 66d, 24d, (FrameworkElement)PeekView),
             _ => (CompactBaseWidth() + CompactExtraWidth(), 32d, 16d, (FrameworkElement)CompactView)
         };

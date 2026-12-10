@@ -293,7 +293,7 @@
                 </Grid>
 
                 <!-- ============ GENİŞ PANEL ============ -->
-                <Grid x:Name="ExpandedView" Margin="16,13,16,11" Visibility="Collapsed" Opacity="0">
+                <Grid x:Name="ExpandedView" Margin="16,27,16,11" Visibility="Collapsed" Opacity="0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition/>
