@@ -110,6 +110,8 @@ public sealed class AppSettings
 
     /// <summary>Kompakt çentiğin ortasında saat (iPhone gibi).</summary>
     public bool ShowClock { get; set; } = true;
+    /// <summary>Açık panelde sekme şeridinin üstünde gezinen piksel Tazmanya canavarı.</summary>
+    public bool ShowPet { get; set; } = true;
 
     public const string CenterClock = "Clock";
     public const string CenterLyrics = "Lyrics";
@@ -238,6 +240,7 @@ public sealed class AppSettings
         AutoUpdate = d.AutoUpdate;
         Shape = d.Shape;
         ShowClock = d.ShowClock;
+        ShowPet = d.ShowPet;
         CenterWhilePlaying = d.CenterWhilePlaying;
         WeatherEnabled = d.WeatherEnabled;
         Theme = d.Theme;

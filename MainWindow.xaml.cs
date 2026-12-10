@@ -59,6 +59,7 @@ public partial class MainWindow : Window
     // Raftan dışarı sürükleme
     private Point _dragStart;
     private bool _draggingOut;
+    private readonly DevilPet _pet;
 
     public MainWindow(AppHost host, MonitorInfo monitor)
     {
@@ -69,6 +70,8 @@ public partial class MainWindow : Window
         _wasHidden = _settings.Hidden;
 
         InitializeComponent();
+
+        _pet = new DevilPet(PetLayer, TabPill, Island) { Enabled = host.Settings.ShowPet };
 
         BtList.ItemsSource = host.Bluetooth.Devices;
         NotifList.ItemsSource = host.NotifItems;
@@ -155,6 +158,7 @@ public partial class MainWindow : Window
         _settings.Changed += OnSettingsChanged;
         _media.Changed += UpdateMedia;
         _media.TimelineChanged += UpdateProgress;
+        _host.NotifItems.CollectionChanged += OnNotifAdded;
         _host.NotificationsChanged += UpdateNotifUi;
         _host.Bluetooth.Devices.CollectionChanged += OnBtChanged;
         _host.Weather.Changed += UpdateWeather;
@@ -198,6 +202,7 @@ public partial class MainWindow : Window
         _settings.Changed -= OnSettingsChanged;
         _media.Changed -= UpdateMedia;
         _media.TimelineChanged -= UpdateProgress;
+        _host.NotifItems.CollectionChanged -= OnNotifAdded;
         _host.NotificationsChanged -= UpdateNotifUi;
         _host.Bluetooth.Devices.CollectionChanged -= OnBtChanged;
         _host.Weather.Changed -= UpdateWeather;
@@ -235,9 +240,17 @@ public partial class MainWindow : Window
         PositionWindow();
     }
 
+    /// <summary>Yeni bildirim listenin başına eklenince canavar heyecanla zıplar.</summary>
+    private void OnNotifAdded(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add && e.NewStartingIndex == 0)
+            _pet.Excite();
+    }
+
     private void OnSettingsChanged()
     {
         if (_closed) return;
+        _pet.Enabled = _settings.ShowPet;
         ApplyLayout();
         ApplyFont();
         ApplyShape();
@@ -589,6 +602,7 @@ public partial class MainWindow : Window
     {
         bool run = _mode == Mode.Compact && _media.HasMedia && _media.IsPlaying && !_hiddenForFullscreen && !_slidUp;
         bool eq = _media.HasMedia && _media.IsPlaying;
+        _pet.Dancing = eq;
         EqPanel.Visibility = Vis(eq);
         CompactRight.Visibility = Vis(!eq);
         CompactDot.Visibility = Vis(_host.Unread > 0);

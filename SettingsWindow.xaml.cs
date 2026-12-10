@@ -244,6 +244,7 @@ public partial class SettingsWindow : Window
         CalendarToggle.IsChecked = _settings.CalendarReminders;
         LyricsToggle.IsChecked = _settings.LyricsEnabled;
         ClipToggle.IsChecked = _settings.ClipboardHistory;
+        PetToggle.IsChecked = _settings.ShowPet;
         MicHotkeyToggle.IsChecked = _settings.MicHotkey;
         NetworkToggle.IsChecked = _settings.NetworkAlerts;
         ScreenshotToggle.IsChecked = _settings.ScreenshotAlerts;
@@ -367,6 +368,7 @@ public partial class SettingsWindow : Window
         else if (sender == CalendarToggle) _settings.CalendarReminders = CalendarToggle.IsChecked == true;
         else if (sender == LyricsToggle) _settings.LyricsEnabled = LyricsToggle.IsChecked == true;
         else if (sender == ClipToggle) _settings.ClipboardHistory = ClipToggle.IsChecked == true;
+        else if (sender == PetToggle) _settings.ShowPet = PetToggle.IsChecked == true;
         else if (sender == MicHotkeyToggle) _settings.MicHotkey = MicHotkeyToggle.IsChecked == true;
         else if (sender == NetworkToggle) _settings.NetworkAlerts = NetworkToggle.IsChecked == true;
         else if (sender == ScreenshotToggle) _settings.ScreenshotAlerts = ScreenshotToggle.IsChecked == true;

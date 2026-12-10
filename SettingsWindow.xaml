@@ -660,6 +660,16 @@
 
                                 <Border Style="{StaticResource Divider}"/>
 
+                                <CheckBox x:Name="PetToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
+                                    <StackPanel>
+                                        <TextBlock Text="Tazmanya canavarı" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Açık panelde sekmelerin üstünde gezinir; müzikte dans eder, bildirim gelince zıplar"
+                                                   Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <Border Style="{StaticResource Divider}"/>
+
                                 <Grid Margin="0,12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition/>

@@ -274,6 +274,9 @@ public static partial class Loc
             "Fetched with timing from LRCLIB; the song title and artist are sent to that service",
         ["Son 12 kopyalanan metin yalnızca bellekte tutulur; parola yöneticilerinin kopyaları alınmaz"] =
             "The last 12 copied texts are kept in memory only; password manager copies are skipped",
+        ["Tazmanya canavarı"] = "Tasmanian devil",
+        ["Açık panelde sekmelerin üstünde gezinir; müzikte dans eder, bildirim gelince zıplar"] =
+            "Wanders above the tabs in the open panel; dances to music and jumps when a notification arrives",
         ["Pomodoro"] = "Pomodoro",
         ["Odak ve mola süresi (dakika)"] = "Focus and break length (minutes)",
 

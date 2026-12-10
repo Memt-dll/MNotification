@@ -293,7 +293,7 @@
                 </Grid>
 
                 <!-- ============ GENİŞ PANEL ============ -->
-                <Grid x:Name="ExpandedView" Margin="16,10,16,14" Visibility="Collapsed" Opacity="0">
+                <Grid x:Name="ExpandedView" Margin="16,13,16,11" Visibility="Collapsed" Opacity="0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition/>
@@ -316,7 +316,7 @@
                         </StackPanel>
 
                         <!-- Sekmeler: tek bir koyu yol içinde simge butonları (segmented control) -->
-                        <Border Background="#14FFFFFF" CornerRadius="17" Padding="3" HorizontalAlignment="Left"
+                        <Border x:Name="TabPill" Background="#14FFFFFF" CornerRadius="17" Padding="3" HorizontalAlignment="Left"
                                 VerticalAlignment="Center">
                             <StackPanel x:Name="TabBar" Orientation="Horizontal">
                                 <RadioButton x:Name="TabMedia" Style="{StaticResource IconTab}" IsChecked="True" Tag="media"
@@ -1215,6 +1215,9 @@
                             </Button>
                         </Grid>
                     </Grid>
+
+                    <!-- Sekme şeridinin üstünde gezinen piksel Tazmanya canavarı (DevilPet.cs) -->
+                    <Canvas x:Name="PetLayer" Grid.RowSpan="2"/>
                 </Grid>
             </Grid>
         </Border>
