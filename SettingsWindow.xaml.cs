@@ -40,6 +40,15 @@ public partial class SettingsWindow : Window
         // Yazı tiplerini isme göre sırala (liste sanallaştırılmış, sadece görünenler çizilir)
         FontCombo.ItemsSource = Fonts.SystemFontFamilies.OrderBy(f => f.Source).ToList();
         FillDisplays();
+        PetCombo.ItemsSource = new List<DisplayChoice>
+        {
+            new(AppSettings.PetDevil, L("Tazmanya canavarı")),
+            new(AppSettings.PetMouse, L("Fare")),
+            new(AppSettings.PetCape, L("Pelerinli kahraman")),
+            new(AppSettings.PetWeb, L("Ağ kahramanı")),
+            new(AppSettings.PetChase, L("Kedi ile fare")),
+            new(AppSettings.PetRabbit, L("Tavşan")),
+        };
         FocusCombo.ItemsSource = new[] { 15, 20, 25, 30, 45, 50, 60 };
         BreakCombo.ItemsSource = new[] { 3, 5, 10, 15, 20 };
 
@@ -215,6 +224,10 @@ public partial class SettingsWindow : Window
             string.Equals(d.Value, _settings.Display, StringComparison.OrdinalIgnoreCase)) ?? displays.First();
         ScaleSlider.Value = _settings.Scale;
         ScaleText.Text = $"%{Math.Round(_settings.Scale * 100)}";
+        PetCombo.SelectedItem = ((IEnumerable<DisplayChoice>)PetCombo.ItemsSource).First(p => p.Value == _settings.PetKind);
+        PetScaleSlider.Value = _settings.PetScale;
+        PetScaleText.Text = $"%{Math.Round(_settings.PetScale * 100)}";
+        PetCombo.IsEnabled = PetScaleSlider.IsEnabled = _settings.ShowPet;
         StartupToggle.IsChecked = _settings.StartWithWindows;
         HiddenToggle.IsChecked = _settings.Hidden;
         MuteToggle.IsChecked = _settings.MuteNotifications;
@@ -335,6 +348,22 @@ public partial class SettingsWindow : Window
     {
         if (_loading || DisplayCombo.SelectedItem is not DisplayChoice d) return;
         _settings.Display = d.Value;
+        Save();
+    }
+
+    private void PetCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || PetCombo.SelectedItem is not DisplayChoice p) return;
+        _settings.PetKind = p.Value;
+        Save();
+    }
+
+    private void PetScaleSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (PetScaleText == null) return;
+        PetScaleText.Text = $"%{Math.Round(e.NewValue * 100)}";
+        if (_loading) return;
+        _settings.PetScale = Math.Round(e.NewValue, 2);
         Save();
     }
 

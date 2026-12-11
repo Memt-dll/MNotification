@@ -45,7 +45,8 @@ public partial class MainWindow : Window
     private DateTime _pendingSeekUntil;
 
     // Ölçeklenmemiş pencere boyutu
-    private const double BaseWidth = 560, BaseHeight = 270;
+    // Yükseklik: en büyük karakter + başının üstündeki pay sığsın (pencerenin boş kısmı tıklamayı geçirir)
+    private const double BaseWidth = 560, BaseHeight = 290;
     private const double ExpandedWidth = 520;
 
     // Kısa bildirime tıklanınca yapılacak iş
@@ -59,7 +60,7 @@ public partial class MainWindow : Window
     // Raftan dışarı sürükleme
     private Point _dragStart;
     private bool _draggingOut;
-    private readonly DevilPet _pet;
+    private readonly PanelPet _pet;
 
     public MainWindow(AppHost host, MonitorInfo monitor)
     {
@@ -71,7 +72,8 @@ public partial class MainWindow : Window
 
         InitializeComponent();
 
-        _pet = new DevilPet(PetLayer, TabPill, Island) { Enabled = host.Settings.ShowPet };
+        _pet = new PanelPet(PetLayer, TabPill, Island);
+        ApplyPet();
 
         BtList.ItemsSource = host.Bluetooth.Devices;
         NotifList.ItemsSource = host.NotifItems;
@@ -247,10 +249,38 @@ public partial class MainWindow : Window
             _pet.Excite();
     }
 
+    // ---------------------------------------------------------------- panel karakteri
+
+    /// <summary>Açık panelde sekme şeridinin altında kalan içerik (212) + alt boşluk (11).</summary>
+    private const double ExpandedContentAndBottom = 223;
+
+    /// <summary>Sekme şeridinin üstündeki boşluk: karakter açıksa onun boyu kadar, kapalıysa 10.</summary>
+    private double PetTopSpace() => _settings.ShowPet
+        ? Math.Max(10, Math.Ceiling(PanelPet.SpaceAbove(_settings.PetScale) + 1))
+        : 10;
+
+    private void ApplyPet()
+    {
+        _pet.Configure(_settings.PetKind, _settings.PetScale);
+        _pet.Enabled = _settings.ShowPet;
+        double top = PetTopSpace();
+        bool resized = Math.Abs(ExpandedView.Margin.Top - top) > 0.1;
+        ExpandedView.Margin = new Thickness(16, top, 16, 11);
+        SetTile(PetTile, _settings.ShowPet);
+        PetTileState.Text = OnOff(_settings.ShowPet);
+        if (resized && _mode == Mode.Expanded && IsLoaded) SetMode(Mode.Expanded);
+    }
+
+    private void PetTile_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.ShowPet = !_settings.ShowPet;
+        _settings.Save(); // ayarlar penceresi ve diğer ekranlar da güncellensin
+    }
+
     private void OnSettingsChanged()
     {
         if (_closed) return;
-        _pet.Enabled = _settings.ShowPet;
+        ApplyPet();
         ApplyLayout();
         ApplyFont();
         ApplyShape();
@@ -387,8 +417,8 @@ public partial class MainWindow : Window
         _mode = m;
         (double w, double h, double r, FrameworkElement view) = m switch
         {
-            // Üstteki 14 px fazlalık sekme şeridinin üstünde gezinen canavarın yeri
-            Mode.Expanded => (ExpandedWidth, 250d, 30d, (FrameworkElement)ExpandedView),
+            // Üstteki boşluk, sekme şeridinin üstünde gezinen karakterin yeri (boyuna göre)
+            Mode.Expanded => (ExpandedWidth, PetTopSpace() + ExpandedContentAndBottom, 30d, (FrameworkElement)ExpandedView),
             Mode.Peek => (384d, PeekLevel.Visibility == Visibility.Visible ? 74d : 66d, 24d, (FrameworkElement)PeekView),
             _ => (CompactBaseWidth() + CompactExtraWidth(), 32d, 16d, (FrameworkElement)CompactView)
         };

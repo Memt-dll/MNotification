@@ -113,6 +113,16 @@ public sealed class AppSettings
     /// <summary>Açık panelde sekme şeridinin üstünde gezinen piksel Tazmanya canavarı.</summary>
     public bool ShowPet { get; set; } = true;
 
+    public const string PetDevil = "devil", PetMouse = "mouse", PetCape = "cape", PetWeb = "web",
+        PetChase = "chase", PetRabbit = "rabbit";
+    public static readonly string[] AllPets = { PetDevil, PetMouse, PetCape, PetWeb, PetChase, PetRabbit };
+    /// <summary>Paneldeki karakter: Tazmanya canavarı, fare, pelerinli kahraman, ağ kahramanı,
+    /// fareyi kovalayan kedi ya da tavşan.</summary>
+    public string PetKind { get; set; } = PetDevil;
+    public const double PetMinScale = 0.6, PetMaxScale = 1.4;
+    /// <summary>Karakterin boyu (1 = varsayılan).</summary>
+    public double PetScale { get; set; } = 1.0;
+
     public const string CenterClock = "Clock";
     public const string CenterLyrics = "Lyrics";
     public const string CenterOff = "Off";
@@ -187,6 +197,8 @@ public sealed class AppSettings
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         KnownNotifApps = (KnownNotifApps ?? new()).Concat(AllowedApps).Where(a => !string.IsNullOrWhiteSpace(a))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (!AllPets.Contains(PetKind)) PetKind = PetDevil;
+        PetScale = Math.Clamp(PetScale, PetMinScale, PetMaxScale);
         PomodoroFocus = Math.Clamp(PomodoroFocus, 1, 120);
         PomodoroBreak = Math.Clamp(PomodoroBreak, 1, 60);
         if (Accent != "Windows" && !Services.Accents.Names.Contains(Accent)) Accent = AccentDefault;
@@ -241,6 +253,8 @@ public sealed class AppSettings
         Shape = d.Shape;
         ShowClock = d.ShowClock;
         ShowPet = d.ShowPet;
+        PetKind = d.PetKind;
+        PetScale = d.PetScale;
         CenterWhilePlaying = d.CenterWhilePlaying;
         WeatherEnabled = d.WeatherEnabled;
         Theme = d.Theme;

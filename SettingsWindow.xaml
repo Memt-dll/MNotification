@@ -662,11 +662,46 @@
 
                                 <CheckBox x:Name="PetToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
                                     <StackPanel>
-                                        <TextBlock Text="Tazmanya canavarı" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Panel karakteri" Style="{StaticResource RowTitle}"/>
                                         <TextBlock Text="Açık panelde sekmelerin üstünde gezinir; müzikte dans eder, bildirim gelince zıplar"
                                                    Style="{StaticResource RowDesc}"/>
                                     </StackPanel>
                                 </CheckBox>
+
+                                <Grid Margin="0,4,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="220"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Karakter" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Her birinin yerine dönüşü farklıdır" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                    <ComboBox x:Name="PetCombo" Grid.Column="1" Style="{StaticResource DarkCombo}"
+                                              SelectionChanged="PetCombo_SelectionChanged"/>
+                                </Grid>
+
+                                <StackPanel Margin="0,0,0,12">
+                                    <DockPanel>
+                                        <TextBlock x:Name="PetScaleText" DockPanel.Dock="Right" Style="{StaticResource RowDesc}"
+                                                   VerticalAlignment="Center"/>
+                                        <TextBlock Text="Karakter boyutu" Style="{StaticResource RowTitle}"/>
+                                    </DockPanel>
+                                    <Grid Margin="0,10,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="&#xE71F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"
+                                                   Foreground="{DynamicResource Sub}" VerticalAlignment="Center"/>
+                                        <Slider x:Name="PetScaleSlider" Grid.Column="1" Style="{StaticResource AccentSlider}" Margin="10,0"
+                                                Minimum="0.6" Maximum="1.4" TickFrequency="0.1" IsSnapToTickEnabled="True"
+                                                LargeChange="0.1" ValueChanged="PetScaleSlider_ValueChanged"/>
+                                        <TextBlock Grid.Column="2" Text="&#xE8A3;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15"
+                                                   Foreground="{DynamicResource Sub}" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </StackPanel>
 
                                 <Border Style="{StaticResource Divider}"/>
 

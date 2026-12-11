@@ -130,6 +130,7 @@ public static partial class Loc
         ["Mikrofon"] = "Microphone",
         ["Uyutma"] = "Stay awake",
         ["Uçak modu"] = "Airplane mode",
+        ["Paneldeki karakteri göster / gizle"] = "Show / hide the panel character",
         ["Kapalı"] = "Off",
         ["Bulunamadı"] = "Not found",
         ["Kapatana kadar"] = "Until turned off",
@@ -275,6 +276,15 @@ public static partial class Loc
         ["Son 12 kopyalanan metin yalnızca bellekte tutulur; parola yöneticilerinin kopyaları alınmaz"] =
             "The last 12 copied texts are kept in memory only; password manager copies are skipped",
         ["Tazmanya canavarı"] = "Tasmanian devil",
+        ["Panel karakteri"] = "Panel character",
+        ["Karakter"] = "Character",
+        ["Her birinin yerine dönüşü farklıdır"] = "Each one returns home in its own way",
+        ["Karakter boyutu"] = "Character size",
+        ["Fare"] = "Mouse",
+        ["Pelerinli kahraman"] = "Caped hero",
+        ["Ağ kahramanı"] = "Web hero",
+        ["Kedi ile fare"] = "Cat and mouse",
+        ["Tavşan"] = "Rabbit",
         ["Açık panelde sekmelerin üstünde gezinir; müzikte dans eder, bildirim gelince zıplar"] =
             "Wanders above the tabs in the open panel; dances to music and jumps when a notification arrives",
         ["Pomodoro"] = "Pomodoro",
