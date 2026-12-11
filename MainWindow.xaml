@@ -121,6 +121,32 @@
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="Foreground" Value="#80FFFFFF"/>
         </Style>
+
+        <!-- Araçlar sekmesi: zeminsiz, kenarsız yazı kutusu (not, hesap makinesi) -->
+        <Style x:Key="PanelText" TargetType="TextBox">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="CaretBrush" Value="White"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <ScrollViewer x:Name="PART_ContentHost" Background="Transparent"
+                                      VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Hidden"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Araçlar sekmesindeki küçük kare düğme (simge üstte, ad ve durum altta) -->
+        <Style x:Key="SmallTile" TargetType="Button" BasedOn="{StaticResource ToggleTile}">
+            <Setter Property="Height" Value="58"/>
+            <Setter Property="Margin" Value="3,0"/>
+        </Style>
     </Window.Resources>
 
     <Grid x:Name="Root">
@@ -211,6 +237,13 @@
                                    ToolTip="Bilgisayar uyumayacak"/>
                         <TextBlock x:Name="CompactMuted" Text="&#xE7ED;" FontFamily="{StaticResource Icons}" FontSize="11"
                                    Foreground="#FFB86B" VerticalAlignment="Center" Margin="0,0,7,0" Visibility="Collapsed"/>
+                        <!-- Sıradaki namaz vaktine kalan süre (son 30 dakika, ayara bağlı) -->
+                        <StackPanel x:Name="CompactPrayer" Orientation="Horizontal" VerticalAlignment="Center"
+                                    Margin="0,0,8,0" Visibility="Collapsed">
+                            <TextBlock Text="&#xE708;" FontFamily="{StaticResource Icons}" FontSize="10"
+                                       VerticalAlignment="Center" Margin="0,1,4,0" Foreground="#CCFFFFFF"/>
+                            <TextBlock x:Name="CompactPrayerText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
                         <StackPanel x:Name="CompactTimer" Orientation="Horizontal" VerticalAlignment="Center"
                                     Margin="0,0,8,0" Visibility="Collapsed">
                             <TextBlock Text="&#xE916;" FontFamily="{StaticResource Icons}" FontSize="10.5"
@@ -339,6 +372,14 @@
                                              Tag="timer" ToolTip="Zamanlayıcı">
                                     <TextBlock Text="&#xE916;"/>
                                 </RadioButton>
+                                <RadioButton x:Name="TabTools" Style="{StaticResource IconTab}" Checked="Tab_Checked"
+                                             Tag="tools" ToolTip="Araçlar">
+                                    <TextBlock Text="&#xE90F;"/>
+                                </RadioButton>
+                                <RadioButton x:Name="TabDaily" Style="{StaticResource IconTab}" Checked="Tab_Checked"
+                                             Tag="daily" ToolTip="Vakit ve kur">
+                                    <TextBlock Text="&#xE708;"/>
+                                </RadioButton>
                                 <RadioButton x:Name="TabCalendar" Style="{StaticResource IconTab}" Checked="Tab_Checked"
                                              Tag="calendar" ToolTip="Takvim">
                                     <TextBlock Text="&#xE787;"/>
@@ -361,7 +402,7 @@
                                 </RadioButton>
                                 <RadioButton x:Name="TabNotif" Style="{StaticResource IconTab}" Checked="Tab_Checked"
                                              Tag="notif" ToolTip="Bildirimler">
-                                    <Grid Width="30" Height="28">
+                                    <Grid x:Name="NotifTabGrid" Width="30" Height="28">
                                         <TextBlock Text="&#xEA8F;" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         <Border x:Name="NotifBadge" Background="#FF4D6D" CornerRadius="7" MinWidth="14" Height="14"
                                                 Padding="3,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-1,2,0"
@@ -852,6 +893,194 @@
                                 <TextBlock x:Name="LapText" Style="{StaticResource Caption}" FontSize="10.5" Margin="2,2,0,0"
                                            TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
                             </StackPanel>
+                        </Grid>
+
+                        <!-- Araçlar: hızlı not, hesap makinesi / birim çevirici, renk seçici, koyu mod, Gece Işığı -->
+                        <Grid x:Name="ToolsPanel" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="214"/>
+                                <ColumnDefinition/>
+                            </Grid.ColumnDefinitions>
+                            <Border Background="#0FFFFFFF" CornerRadius="16" Padding="12,8,8,8">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition/>
+                                    </Grid.RowDefinitions>
+                                    <DockPanel>
+                                        <TextBlock x:Name="NoteStatus" DockPanel.Dock="Right" Style="{StaticResource Caption}"
+                                                   FontSize="10" Margin="0,0,4,0"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE70B;" FontFamily="{StaticResource Icons}" FontSize="10"
+                                                       Foreground="#80FFFFFF" VerticalAlignment="Center" Margin="0,1,5,0"/>
+                                            <TextBlock Text="Not" Style="{StaticResource Caption}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <Grid Grid.Row="1" Margin="0,5,0,0">
+                                        <TextBox x:Name="NoteBox" Style="{StaticResource PanelText}" AcceptsReturn="True"
+                                                 AcceptsTab="True" TextWrapping="Wrap" TextChanged="NoteBox_TextChanged"/>
+                                        <TextBlock x:Name="NotePlaceholder" Text="Aklınızdakini yazın · kendiliğinden kaydedilir"
+                                                   FontSize="12" Foreground="#4DFFFFFF" TextWrapping="Wrap" IsHitTestVisible="False"/>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+
+                            <Grid Grid.Column="1" Margin="12,0,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Border Background="#0FFFFFFF" CornerRadius="16" Padding="12,8,12,6">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition/>
+                                        </Grid.RowDefinitions>
+                                        <DockPanel>
+                                            <TextBlock x:Name="CalcStatus" DockPanel.Dock="Right" Style="{StaticResource Caption}"
+                                                       FontSize="10"/>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE8EF;" FontFamily="{StaticResource Icons}" FontSize="10"
+                                                           Foreground="#80FFFFFF" VerticalAlignment="Center" Margin="0,1,5,0"/>
+                                                <TextBlock Text="Hesapla" Style="{StaticResource Caption}"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <Grid Grid.Row="1" Margin="0,5,0,0">
+                                            <TextBox x:Name="CalcBox" Style="{StaticResource PanelText}" FontSize="13"
+                                                     TextChanged="CalcBox_TextChanged"/>
+                                            <TextBlock x:Name="CalcPlaceholder" Text="12*1,2 · 5 km mi · 100 usd tl"
+                                                       FontSize="12.5" Foreground="#4DFFFFFF" IsHitTestVisible="False"/>
+                                        </Grid>
+                                        <TextBlock x:Name="CalcResult" Grid.Row="2" FontSize="20" FontWeight="SemiBold"
+                                                   VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" Cursor="Hand"
+                                                   ToolTip="Kopyalamak için tıklayın (ya da Enter)"
+                                                   MouseLeftButtonUp="CalcResult_Click"/>
+                                    </Grid>
+                                </Border>
+                                <UniformGrid Grid.Row="1" Columns="3" Margin="-3,8,-3,0">
+                                    <Button x:Name="ColorTile" Style="{StaticResource SmallTile}" Click="ColorTile_Click">
+                                        <StackPanel>
+                                            <Grid Height="16" HorizontalAlignment="Left">
+                                                <TextBlock x:Name="ColorTileGlyph" Text="&#xE790;" FontFamily="{StaticResource Icons}"
+                                                           FontSize="14" VerticalAlignment="Center"/>
+                                                <Border x:Name="ColorTileSwatch" Width="16" Height="16" CornerRadius="5"
+                                                        BorderBrush="#40FFFFFF" BorderThickness="1" Visibility="Collapsed"/>
+                                            </Grid>
+                                            <TextBlock Text="Renk seç" FontSize="11.5" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                                            <TextBlock x:Name="ColorTileState" FontSize="10" Opacity="0.75"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="ThemeTile" Style="{StaticResource SmallTile}" Click="ThemeTile_Click"
+                                            ToolTip="Windows'u koyu / açık moda geçirir">
+                                        <StackPanel>
+                                            <TextBlock Text="&#xE771;" FontFamily="{StaticResource Icons}" FontSize="14" Height="16"/>
+                                            <TextBlock Text="Koyu mod" FontSize="11.5" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                                            <TextBlock x:Name="ThemeTileState" FontSize="10" Opacity="0.75"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="NightTile" Style="{StaticResource SmallTile}" Click="NightTile_Click"
+                                            ToolTip="Ekranın mavi ışığını azaltır">
+                                        <StackPanel>
+                                            <TextBlock Text="&#xE708;" FontFamily="{StaticResource Icons}" FontSize="14" Height="16"/>
+                                            <TextBlock Text="Gece ışığı" FontSize="11.5" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                                            <TextBlock x:Name="NightTileState" FontSize="10" Opacity="0.75"/>
+                                        </StackPanel>
+                                    </Button>
+                                </UniformGrid>
+                            </Grid>
+                        </Grid>
+
+                        <!-- Vakit ve kur: namaz vakitleri + döviz kurları -->
+                        <Grid x:Name="DailyPanel" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="5*"/>
+                                <ColumnDefinition Width="4*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Background="#0FFFFFFF" CornerRadius="16" Padding="10,8,10,8">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition/>
+                                    </Grid.RowDefinitions>
+                                    <DockPanel Margin="2,0">
+                                        <TextBlock x:Name="PrayerNext" DockPanel.Dock="Right" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AccentBrush}"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE708;" FontFamily="{StaticResource Icons}" FontSize="10"
+                                                       Foreground="#80FFFFFF" VerticalAlignment="Center" Margin="0,1,5,0"/>
+                                            <TextBlock x:Name="PrayerCity" Text="Namaz vakitleri" Style="{StaticResource Caption}"
+                                                       TextTrimming="CharacterEllipsis" MaxWidth="120"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <ItemsControl x:Name="PrayerList" Grid.Row="1" Margin="0,6,0,0" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Columns="3" Rows="2"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{Binding Background}" CornerRadius="11" Margin="2" Padding="8,5">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" FontSize="10.5" Foreground="{Binding Sub}"/>
+                                                        <TextBlock Text="{Binding Time}" FontSize="15" FontWeight="SemiBold"
+                                                                   Foreground="{Binding Foreground}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <StackPanel x:Name="PrayerEmpty" Grid.Row="1" VerticalAlignment="Center" Visibility="Collapsed">
+                                        <TextBlock x:Name="PrayerProblem" Foreground="#99FFFFFF" FontSize="11.5" TextWrapping="Wrap"
+                                                   TextAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                                        <Button x:Name="PrayerSettingsBtn" Style="{StaticResource PillBtn}" Content="Ayarları aç"
+                                                HorizontalAlignment="Center" Click="OpenDailySettings_Click"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <Border Grid.Column="1" Background="#0FFFFFFF" CornerRadius="16" Padding="12,8,12,8" Margin="10,0,0,0">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE8C7;" FontFamily="{StaticResource Icons}" FontSize="10"
+                                                   Foreground="#80FFFFFF" VerticalAlignment="Center" Margin="0,1,5,0"/>
+                                        <TextBlock Text="Döviz" Style="{StaticResource Caption}"/>
+                                    </StackPanel>
+                                    <ItemsControl x:Name="CurrencyList" Grid.Row="1" VerticalAlignment="Center">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Height="27">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Width="20" Height="20" CornerRadius="10" Background="#1AFFFFFF"
+                                                            VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Symbol}" FontSize="10" FontWeight="SemiBold"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Code}" FontSize="12" Margin="8,0,0,0"
+                                                               Foreground="#B3FFFFFF" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="2" Text="{Binding Value}" FontSize="13" FontWeight="SemiBold"
+                                                               VerticalAlignment="Center"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock x:Name="CurrencyProblem" Grid.Row="1" Foreground="#99FFFFFF" FontSize="11.5"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                                               TextAlignment="Center" Visibility="Collapsed"/>
+                                    <TextBlock x:Name="CurrencyDate" Grid.Row="2" Style="{StaticResource Caption}" FontSize="9.5"
+                                               HorizontalAlignment="Right"/>
+                                </Grid>
+                            </Border>
                         </Grid>
 
                         <!-- Takvim -->

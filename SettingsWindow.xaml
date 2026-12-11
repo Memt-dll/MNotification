@@ -506,7 +506,7 @@
                                  Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavBehavior" Style="{StaticResource NavItem}" Tag="&#xE713;" Content="Davranış"
                                  Checked="Nav_Checked"/>
-                    <RadioButton x:Name="NavWeather" Style="{StaticResource NavItem}" Tag="&#xE753;" Content="Hava durumu"
+                    <RadioButton x:Name="NavWeather" Style="{StaticResource NavItem}" Tag="&#xE753;" Content="Hava ve vakitler"
                                  Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavUpdate" Style="{StaticResource NavItem}" Tag="&#xE895;" Content="Güncelleme"
                                  Checked="Nav_Checked"/>
@@ -969,6 +969,31 @@
                             </CheckBox>
                         </Border>
 
+                        <TextBlock Text="Renk seçici" Style="{StaticResource GroupTitle}" Margin="4,10,0,8"/>
+                        <Border Style="{StaticResource Card}">
+                            <CheckBox x:Name="ColorHotkeyToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Renk seçici kısayolu" Style="{StaticResource RowTitle}" VerticalAlignment="Center"
+                                                   Margin="0,0,10,0"/>
+                                        <Border Style="{StaticResource KeyCap}">
+                                            <TextBlock Text="Win" FontSize="11" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="+" Foreground="{DynamicResource Sub}" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                        <Border Style="{StaticResource KeyCap}">
+                                            <TextBlock Text="Shift" FontSize="11" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="+" Foreground="{DynamicResource Sub}" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                        <Border Style="{StaticResource KeyCap}">
+                                            <TextBlock Text="C" FontSize="11" VerticalAlignment="Center"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="Ekranda bir yere tıklayınca o rengin kodu (#RRGGBB) panoya kopyalanır; sağ tık vazgeçer"
+                                               Style="{StaticResource RowDesc}" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </CheckBox>
+                        </Border>
+
                         <TextBlock Text="Göstergeler" Style="{StaticResource GroupTitle}" Margin="4,10,0,8"/>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
@@ -1138,6 +1163,71 @@
                                               Visibility="Collapsed" SelectionChanged="CityResults_SelectionChanged"/>
                                 </StackPanel>
                             </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Namaz vakitleri" Style="{StaticResource GroupTitle}" Margin="4,10,0,8"/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <CheckBox x:Name="PrayerToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
+                                    <StackPanel>
+                                        <TextBlock Text="Namaz vakitlerini göster" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Panelde 'Vakit ve kur' sekmesinde, yukarıdaki konuma göre (günde bir kez alınır · Aladhan)"
+                                                   Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <Grid x:Name="PrayerMethodRow" Margin="0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="210"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Hesaplama yöntemi" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Türkiye için Diyanet" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                    <ComboBox x:Name="PrayerMethodCombo" Grid.Column="1" Style="{StaticResource DarkCombo}"
+                                              SelectionChanged="PrayerMethodCombo_SelectionChanged"/>
+                                </Grid>
+
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <CheckBox x:Name="PrayerCountdownToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
+                                    <StackPanel>
+                                        <TextBlock Text="Çentikte geri sayım" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Sıradaki vakte 30 dakikadan az kalınca çentikte görünür (ör. Akşama 12 dk)"
+                                                   Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <CheckBox x:Name="PrayerAlertsToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
+                                    <StackPanel>
+                                        <TextBlock Text="Vakit girince haber ver" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Her vakit girdiğinde çentikte kısa bir bildirim çıkar"
+                                                   Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </CheckBox>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Döviz" Style="{StaticResource GroupTitle}" Margin="4,10,0,8"/>
+                        <Border Style="{StaticResource Card}">
+                            <Grid Margin="0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="140"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Ana para birimi" Style="{StaticResource RowTitle}"/>
+                                    <TextBlock Text="Kurlar bu birim cinsinden gösterilir (Avrupa Merkez Bankası verisi, sekme açılınca en çok 6 saatte bir)"
+                                               Style="{StaticResource RowDesc}"/>
+                                </StackPanel>
+                                <ComboBox x:Name="CurrencyCombo" Grid.Column="1" Style="{StaticResource DarkCombo}"
+                                          SelectionChanged="CurrencyCombo_SelectionChanged"/>
+                            </Grid>
                         </Border>
                     </StackPanel>
 

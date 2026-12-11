@@ -55,6 +55,14 @@ public sealed class AppHost
     public DownloadService Downloads { get; }
     public NetworkService Network { get; }
     public ScreenshotService Screenshots { get; }
+    public NoteService Note { get; } = new();
+    public ColorPicker Picker { get; } = new();
+    public PrayerService Prayer { get; }
+    public CurrencyService Currency { get; } = new();
+    private readonly GlobalHotkey _colorHotkey = new(GlobalHotkey.MOD_WIN | GlobalHotkey.MOD_SHIFT, 0x43 /* C */);
+    /// <summary>Vakit bildirimi / geri sayımı için dakikada bir (yalnızca o ayarlar açıkken).</summary>
+    private readonly DispatcherTimer _prayerTimer;
+    private string _lastPrayerAlert = "";
     /// <summary>Son ekran görüntüsü uyarısı: Ekran Alıntısı Aracı hem panoya koyar hem kaydeder, iki kez gösterilmesin.</summary>
     private DateTime _lastShotPeek;
     private readonly GlobalHotkey _micHotkey = new(GlobalHotkey.MOD_CONTROL | GlobalHotkey.MOD_ALT, 0x4D /* M */);
@@ -82,6 +90,9 @@ public sealed class AppHost
         Downloads = new DownloadService(ui);
         Network = new NetworkService(ui);
         Screenshots = new ScreenshotService(ui);
+        Prayer = new PrayerService(Settings);
+        _prayerTimer = new DispatcherTimer(DispatcherPriority.Background);
+        _prayerTimer.Tick += (_, _) => OnPrayerMinute();
         _weatherTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(30) };
         _weatherTimer.Tick += async (_, _) => await Weather.RefreshAsync();
 
@@ -242,6 +253,12 @@ public sealed class AppHost
         // Mikrofon kısayolu (Ctrl + Alt + M)
         _micHotkey.Pressed += ToggleMic;
 
+        // Renk seçici (Win + Shift + C ya da Araçlar sekmesi)
+        _colorHotkey.Pressed += StartColorPick;
+        Picker.Hover += c => ShowOsd(new PeekItem(ColorPicker.Hex(c),
+            L("Tıklayınca kopyalanır · sağ tık: vazgeç"), "", ColorPicker.Swatch(c)));
+        Picker.Finished += OnColorPicked;
+
         CheckJustUpdated();
 
         Bluetooth.Start();
@@ -251,7 +268,9 @@ public sealed class AppHost
         Privacy.SetEnabled(Settings.ShowPrivacyDots);
         Audio.Start();
         _micHotkey.SetEnabled(Settings.MicHotkey);
+        _colorHotkey.SetEnabled(Settings.ColorPickHotkey);
         ApplyWatchers();
+        ApplyPrayer();
         await Media.StartAsync();
         _ = Calendar.StartAsync();
 
@@ -434,7 +453,9 @@ public sealed class AppHost
         RebuildWindows();
         Privacy.SetEnabled(Settings.ShowPrivacyDots);
         _micHotkey.SetEnabled(Settings.MicHotkey);
+        _colorHotkey.SetEnabled(Settings.ColorPickHotkey);
         ApplyWatchers();
+        ApplyPrayer();
         if (Settings.AutoUpdate && !Updates.IsStoreVersion && !_updateTimer.IsEnabled) _updateTimer.Start();
 
         // Hava durumu: açıldıysa ya da konum değiştiyse hemen yenile
@@ -464,6 +485,85 @@ public sealed class AppHost
         Network.SetEnabled(Settings.NetworkAlerts && !Demo.On);
         Screenshots.SetEnabled(Settings.ScreenshotAlerts && !Demo.On);
     }
+
+    // ------------------------------------------------------------------ renk seçici
+
+    /// <summary>Açık paneli kapatır ve ekrandan renk seçmeyi başlatır.</summary>
+    public void StartColorPick()
+    {
+        if (Picker.Active) { Picker.Cancel(); return; }
+        foreach (var w in _windows.Values) w.CollapsePanel();
+        Picker.Start();
+    }
+
+    private void OnColorPicked(Color? c)
+    {
+        if (c is not { } color)
+        {
+            ShowOsd(new PeekItem(L("Renk seçici"), L("Vazgeçildi"), "", null));
+            return;
+        }
+        string hex = ColorPicker.Hex(color);
+        for (int i = 0; i < 5; i++)
+        {
+            try { System.Windows.Clipboard.SetText(hex); break; }
+            catch { Thread.Sleep(30); } // pano başka uygulamada açık olabilir
+        }
+        ShowOsd(new PeekItem(L("{0} kopyalandı", hex), $"RGB {color.R}, {color.G}, {color.B}", "", ColorPicker.Swatch(color)));
+        ColorPicked?.Invoke();
+    }
+
+    /// <summary>Yeni bir renk seçildi (Araçlar sekmesindeki son renk için).</summary>
+    public event Action? ColorPicked;
+
+    // ------------------------------------------------------------------ namaz vakitleri
+
+    /// <summary>Vakit bildirimi ya da geri sayımı açıksa dakika başında çalışan zamanlayıcıyı kurar.</summary>
+    private void ApplyPrayer()
+    {
+        bool need = Settings.PrayerEnabled && (Settings.PrayerAlerts || Settings.PrayerCountdown);
+        if (need)
+        {
+            _ = Prayer.EnsureAsync();
+            if (!_prayerTimer.IsEnabled) SchedulePrayerTick();
+        }
+        else _prayerTimer.Stop();
+    }
+
+    private void SchedulePrayerTick()
+    {
+        var now = DateTime.Now;
+        _prayerTimer.Interval = TimeSpan.FromSeconds(60 - now.Second) - TimeSpan.FromMilliseconds(now.Millisecond)
+                                + TimeSpan.FromMilliseconds(200);
+        _prayerTimer.Start();
+    }
+
+    private void OnPrayerMinute()
+    {
+        _prayerTimer.Stop();
+        if (!Settings.PrayerEnabled || !(Settings.PrayerAlerts || Settings.PrayerCountdown)) return;
+        _ = Prayer.EnsureAsync(); // gün değiştiyse yeniler
+        var now = DateTime.Now;
+        if (Settings.PrayerAlerts)
+        {
+            foreach (var s in Prayer.Today)
+            {
+                string key = s.Time.ToString("yyyyMMddHHmm");
+                // Vakit girdiği dakika (ya da bilgisayar o dakikada uyuyorsa 2 dk içinde) bir kez
+                if (now >= s.Time && now - s.Time < TimeSpan.FromMinutes(2) && key != _lastPrayerAlert)
+                {
+                    _lastPrayerAlert = key;
+                    string city = Settings.WeatherCity.Split(',')[0];
+                    Peek(new PeekItem(L("{0} vakti", s.Name), s.TimeText + (city.Length > 0 ? " · " + city : ""), "", null));
+                }
+            }
+        }
+        PrayerTick?.Invoke();
+        SchedulePrayerTick();
+    }
+
+    /// <summary>Dakika başı: çentikteki vakit geri sayımı güncellensin.</summary>
+    public event Action? PrayerTick;
 
     private string WeatherKey() => $"{Settings.WeatherEnabled}|{Settings.WeatherLat}|{Settings.WeatherLon}";
 
@@ -605,6 +705,9 @@ public sealed class AppHost
         Network.Dispose();
         Screenshots.Dispose();
         _micHotkey.Dispose();
+        _colorHotkey.Dispose();
+        Picker.Dispose();
+        Note.Flush();
         if (KeepAwake.Active) KeepAwake.Stop();
     }
 }

@@ -49,6 +49,9 @@ public partial class SettingsWindow : Window
             new(AppSettings.PetChase, L("Kedi ile fare")),
             new(AppSettings.PetRabbit, L("Tavşan")),
         };
+        PrayerMethodCombo.ItemsSource = PrayerService.Methods.Select(m => new DisplayChoice(m.Id.ToString(), L(m.Name))).ToList();
+        CurrencyCombo.ItemsSource = new[] { new DisplayChoice("", L("Otomatik ({0})", English ? "USD" : "TRY")) }
+            .Concat(CurrencyService.HomeChoices.Select(c => new DisplayChoice(c, $"{c} · {CurrencyService.Symbol(c)}"))).ToList();
         FocusCombo.ItemsSource = new[] { 15, 20, 25, 30, 45, 50, 60 };
         BreakCombo.ItemsSource = new[] { 3, 5, 10, 15, 20 };
 
@@ -175,7 +178,7 @@ public partial class SettingsWindow : Window
     {
         (StackPanel page, string desc) = nav == NavBehavior ? (PageBehavior, "Başlangıç, bildirimler, göstergeler ve kısayol")
             : nav == NavTabs ? (PageTabs, "Çentik panelinde hangi sekmelerin hangi sırayla görüneceği")
-            : nav == NavWeather ? (PageWeather, "Çentikte ve panelde gösterilen hava durumu")
+            : nav == NavWeather ? (PageWeather, "Hava durumu, namaz vakitleri ve döviz kurları")
             : nav == NavUpdate ? (PageUpdate, "Sürüm bilgisi ve otomatik güncelleme")
             : (PageLook, "Tema, dil, çentiğin biçimi, ekranı, yazı tipi ve boyutu");
         foreach (var p in new[] { PageLook, PageTabs, PageBehavior, PageWeather, PageUpdate })
@@ -261,6 +264,15 @@ public partial class SettingsWindow : Window
         MicHotkeyToggle.IsChecked = _settings.MicHotkey;
         NetworkToggle.IsChecked = _settings.NetworkAlerts;
         ScreenshotToggle.IsChecked = _settings.ScreenshotAlerts;
+        PrayerToggle.IsChecked = _settings.PrayerEnabled;
+        PrayerCountdownToggle.IsChecked = _settings.PrayerCountdown;
+        PrayerAlertsToggle.IsChecked = _settings.PrayerAlerts;
+        PrayerCountdownToggle.IsEnabled = PrayerAlertsToggle.IsEnabled = PrayerMethodCombo.IsEnabled = _settings.PrayerEnabled;
+        PrayerMethodCombo.SelectedItem = ((IEnumerable<DisplayChoice>)PrayerMethodCombo.ItemsSource)
+            .FirstOrDefault(m => m.Value == _settings.PrayerMethod.ToString());
+        CurrencyCombo.SelectedItem = ((IEnumerable<DisplayChoice>)CurrencyCombo.ItemsSource)
+            .FirstOrDefault(c => c.Value == _settings.HomeCurrency);
+        ColorHotkeyToggle.IsChecked = _settings.ColorPickHotkey;
         FocusCombo.SelectedItem = _settings.PomodoroFocus;
         BreakCombo.SelectedItem = _settings.PomodoroBreak;
         BuildAccentList();
@@ -401,6 +413,10 @@ public partial class SettingsWindow : Window
         else if (sender == MicHotkeyToggle) _settings.MicHotkey = MicHotkeyToggle.IsChecked == true;
         else if (sender == NetworkToggle) _settings.NetworkAlerts = NetworkToggle.IsChecked == true;
         else if (sender == ScreenshotToggle) _settings.ScreenshotAlerts = ScreenshotToggle.IsChecked == true;
+        else if (sender == PrayerToggle) _settings.PrayerEnabled = PrayerToggle.IsChecked == true;
+        else if (sender == PrayerCountdownToggle) _settings.PrayerCountdown = PrayerCountdownToggle.IsChecked == true;
+        else if (sender == PrayerAlertsToggle) _settings.PrayerAlerts = PrayerAlertsToggle.IsChecked == true;
+        else if (sender == ColorHotkeyToggle) _settings.ColorPickHotkey = ColorHotkeyToggle.IsChecked == true;
         Save();
         LoadValues();
     }
@@ -437,6 +453,8 @@ public partial class SettingsWindow : Window
         ["notif"] = ("", "Bildirimler"),
         ["weather"] = ("", "Hava durumu"),
         ["timer"] = ("", "Zamanlayıcı"),
+        ["tools"] = ("", "Araçlar"),
+        ["daily"] = ("", "Vakit ve kur"),
         ["calendar"] = ("", "Takvim"),
         ["clipboard"] = ("", "Kopyalananlar"),
         ["shelf"] = ("", "Dosya rafı"),
@@ -513,6 +531,20 @@ public partial class SettingsWindow : Window
         (order[i], order[j]) = (order[j], order[i]);
         Save();
         BuildTabsList();
+    }
+
+    private void PrayerMethodCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || PrayerMethodCombo.SelectedItem is not DisplayChoice m || !int.TryParse(m.Value, out int id)) return;
+        _settings.PrayerMethod = id;
+        Save();
+    }
+
+    private void CurrencyCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || CurrencyCombo.SelectedItem is not DisplayChoice c) return;
+        _settings.HomeCurrency = c.Value;
+        Save();
     }
 
     private void Pomodoro_SelectionChanged(object sender, SelectionChangedEventArgs e)

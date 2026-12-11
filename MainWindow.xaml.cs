@@ -102,7 +102,8 @@ public partial class MainWindow : Window
         _hoverTimer = MakeTimer(140, () => { if (Island.IsMouseOver) SetMode(Mode.Expanded); });
         _leaveTimer = MakeTimer(350, () =>
         {
-            if (Island.IsMouseOver || _seeking) return;
+            // Not / hesap kutusuna yazarken fare dışarı çıksa da panel açık kalır (Esc ya da dışarı tıklama kapatır)
+            if (Island.IsMouseOver || _seeking || IsTyping) return;
             if (_peekQueue.Count > 0) ShowPeekNow(_peekQueue.Dequeue());
             else SetMode(Mode.Compact);
         });
@@ -174,6 +175,24 @@ public partial class MainWindow : Window
         _host.Audio.MicChanged += UpdateQuickUi;
         _host.KeepAwake.Changed += UpdateQuickUi;
         _host.Audio.Apps.CollectionChanged += OnAppsChanged;
+        _host.Note.Changed += OnNoteChanged;
+        _host.ColorPicked += UpdateToolTiles;
+        _host.Prayer.Changed += UpdateDailyUi;
+        _host.Currency.Changed += OnCurrencyChanged;
+        _host.PrayerTick += UpdatePrayerCompact;
+        HookTyping(NoteBox);
+        HookTyping(CalcBox);
+        CalcBox.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter) { e.Handled = true; CopyCalcResult(); }
+        };
+        Deactivated += (_, _) =>
+        {
+            // Kullanıcı başka bir yere tıkladı: odağı geri vermeye çalışma, yalnızca çentiği eski hâline getir
+            _prevForeground = IntPtr.Zero;
+            Native.SetActivatable(_hwnd, false);
+            if (_mode == Mode.Expanded && !Island.IsMouseOver) SetMode(Mode.Compact);
+        };
 
         Translate(this);
         ApplyTabs();
@@ -218,6 +237,11 @@ public partial class MainWindow : Window
         _host.Audio.MicChanged -= UpdateQuickUi;
         _host.KeepAwake.Changed -= UpdateQuickUi;
         _host.Audio.Apps.CollectionChanged -= OnAppsChanged;
+        _host.Note.Changed -= OnNoteChanged;
+        _host.ColorPicked -= UpdateToolTiles;
+        _host.Prayer.Changed -= UpdateDailyUi;
+        _host.Currency.Changed -= OnCurrencyChanged;
+        _host.PrayerTick -= UpdatePrayerCompact;
         foreach (var t in new[] { _hoverTimer, _leaveTimer, _peekTimer, _trimTimer, _fullscreenTimer, _progressTimer, _rehideTimer, _revealCheckTimer, _clockTimer, _lyricsTimer, _controlTimer })
             t.Stop();
         if (_statsOn) { _statsOn = false; _host.Stats.Release(); }
@@ -358,6 +382,7 @@ public partial class MainWindow : Window
 
     private double CompactExtraWidth() =>
         (_settings.MuteNotifications ? 20 : 0)
+        + CompactPrayerWidth()
         + (_host.Timer.Active ? 58 : 0)
         + (MicDot.Visibility == Visibility.Visible ? 11 : 0)
         + (CompactMicOff.Visibility == Visibility.Visible ? 18 : 0)
@@ -370,6 +395,8 @@ public partial class MainWindow : Window
         CompactClock.Text = now.ToString("HH:mm");
         CompactClock.Visibility = Vis(CompactClockShown);
         if (_mode == Mode.Expanded) ClockText.Text = now.ToString("HH:mm");
+        UpdatePrayerCompact();
+        if (_mode == Mode.Expanded && TabDaily.IsChecked == true) UpdateDailyUi();
         // Bir sonraki dakikanın başında tekrar
         _clockTimer.Interval = TimeSpan.FromSeconds(60 - now.Second) - TimeSpan.FromMilliseconds(now.Millisecond) + TimeSpan.FromMilliseconds(50);
         _clockTimer.Start();
@@ -445,6 +472,7 @@ public partial class MainWindow : Window
         }
 
         if (m != Mode.Peek) _peekClick = null;
+        if (m != Mode.Expanded) EndTyping();
         if (m != Mode.Compact) Native.BringToTop(_hwnd);
         SyncLiveTabs();
         Island.CornerRadius = IsIsland ? new CornerRadius(r) : new CornerRadius(0, 0, r, r);
@@ -833,6 +861,9 @@ public partial class MainWindow : Window
         LaunchPanel.Visibility = Vis(TabLaunch.IsChecked == true);
         SysPanel.Visibility = Vis(TabSystem.IsChecked == true);
         ControlPanel.Visibility = Vis(TabControl.IsChecked == true);
+        ToolsPanel.Visibility = Vis(TabTools.IsChecked == true);
+        DailyPanel.Visibility = Vis(TabDaily.IsChecked == true);
+        if (TabTools.IsChecked != true) EndTyping();
         if (TabNotif.IsChecked == true)
         {
             _host.MarkRead();
@@ -865,6 +896,13 @@ public partial class MainWindow : Window
 
         // Hepsi gizlendiyse müzik sekmesi kalsın
         if (firstVisible == null) { TabMedia.Visibility = Visibility.Visible; firstVisible = TabMedia; }
+
+        // Sekmeler sağdaki düğmeler ve saatle birlikte tek satıra sığsın: çoksa her biri biraz daralır
+        int shown = TabBar.Children.OfType<RadioButton>().Count(t => t.Visibility == Visibility.Visible);
+        const double room = ExpandedWidth - 32 - 6 - 116; // panel kenarları, hap dolgusu, sağdaki düğmeler + saat
+        double tabWidth = Math.Clamp(Math.Floor(room / Math.Max(1, shown)), 22, 30);
+        foreach (var t in TabBar.Children.OfType<RadioButton>()) t.Width = tabWidth;
+        NotifTabGrid.Width = tabWidth;
         var current = TabBar.Children.OfType<RadioButton>().FirstOrDefault(t => t.IsChecked == true);
         if (current == null || current.Visibility != Visibility.Visible) firstVisible.IsChecked = true;
     }
@@ -897,6 +935,9 @@ public partial class MainWindow : Window
         else if (!control) _controlTimer.Stop();
 
         SyncLyricsTimer();
+
+        if (open && TabTools.IsChecked == true) OpenTools();
+        if (open && TabDaily.IsChecked == true) OpenDaily();
 
         if (open && TabCalendar.IsChecked == true && _host.Calendar.Events.Count == 0 && _host.Calendar.NoAccess)
             _ = _host.Calendar.RefreshAsync();
@@ -1363,6 +1404,242 @@ public partial class MainWindow : Window
             d = d is Visual ? VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
         }
         return null;
+    }
+
+    // ---------------------------------------------------------------- yazı kutuları (odak)
+
+    private IntPtr _prevForeground;
+
+    /// <summary>Not ya da hesap kutusunda yazı yazılıyor mu (pencere geçici olarak odakta).</summary>
+    private bool IsTyping => IsActive && IsKeyboardFocusWithin;
+
+    private void HookTyping(TextBox box)
+    {
+        box.PreviewMouseLeftButtonDown += (_, _) => BeginTyping(box);
+        box.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            e.Handled = true;
+            SetMode(Mode.Compact);
+        };
+    }
+
+    /// <summary>Çentik normalde odak almaz; kutuya tıklanınca klavye girişi alabilsin diye geçici olarak etkinleşir.</summary>
+    private void BeginTyping(TextBox box)
+    {
+        if (IsActive) return;
+        var fg = Native.GetForegroundWindow();
+        _prevForeground = fg != _hwnd ? fg : IntPtr.Zero;
+        Native.SetActivatable(_hwnd, true);
+        Activate();
+        Dispatcher.BeginInvoke(() => { if (!_closed) Keyboard.Focus(box); }, DispatcherPriority.Input);
+    }
+
+    /// <summary>Yazma bitti: odağı önceki pencereye geri verir, çentik yeniden odak almaz hâle gelir.</summary>
+    private void EndTyping()
+    {
+        if (_hwnd == IntPtr.Zero) return;
+        _host.Note.Flush();
+        bool wasActive = IsActive;
+        Native.SetActivatable(_hwnd, false);
+        if (!wasActive) return;
+        Keyboard.ClearFocus();
+        var prev = _prevForeground;
+        _prevForeground = IntPtr.Zero;
+        if (prev != IntPtr.Zero && Native.IsWindow(prev)) Native.SetForegroundWindow(prev);
+    }
+
+    /// <summary>Açık paneli kapatır (ör. renk seçmeye başlarken).</summary>
+    public void CollapsePanel()
+    {
+        if (_mode == Mode.Expanded) SetMode(Mode.Compact);
+    }
+
+    // ---------------------------------------------------------------- araçlar
+
+    private bool _noteLoaded, _syncingNote;
+    private string _calcCopy = "";
+    private static readonly System.Globalization.CultureInfo UiCulture =
+        System.Globalization.CultureInfo.GetCultureInfo(English ? "en-US" : "tr-TR");
+
+    private void OpenTools()
+    {
+        if (!_noteLoaded)
+        {
+            _noteLoaded = true; // not yalnızca sekme ilk açılınca dosyadan okunur
+            SetNoteText(_host.Note.Text);
+        }
+        UpdateToolTiles();
+        UpdateCalc();
+    }
+
+    private void SetNoteText(string text)
+    {
+        _syncingNote = true;
+        NoteBox.Text = text;
+        _syncingNote = false;
+        NotePlaceholder.Visibility = Vis(text.Length == 0);
+    }
+
+    private void NoteBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        NotePlaceholder.Visibility = Vis(NoteBox.Text.Length == 0);
+        if (_syncingNote || !_noteLoaded) return;
+        _host.Note.Set(NoteBox.Text, this);
+        NoteStatus.Text = L("Kaydedildi");
+    }
+
+    /// <summary>Başka bir ekrandaki panelde not değişti.</summary>
+    private void OnNoteChanged(object? source)
+    {
+        if (source == this || !_noteLoaded || _closed) return;
+        SetNoteText(_host.Note.Text);
+    }
+
+    private void CalcBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateCalc();
+
+    private void UpdateCalc()
+    {
+        if (_closed || CalcBox == null) return;
+        string text = CalcBox.Text;
+        CalcPlaceholder.Visibility = Vis(text.Length == 0);
+        CalcStatus.Text = "";
+        var r = text.Trim().Length == 0 ? null : Calculator.Evaluate(text, _host.Currency, UiCulture);
+        if (r?.NeedsRates == true)
+        {
+            _ = _host.Currency.EnsureAsync();
+            CalcStatus.Text = _host.Currency.Problem ?? L("Kurlar yükleniyor…");
+        }
+        _calcCopy = r?.Copy ?? "";
+        CalcResult.Text = r == null ? (text.Trim().Length == 0 ? "" : "–") : r.NeedsRates ? "…" : "= " + r.Text;
+        CalcResult.Opacity = r == null ? 0.4 : 1;
+    }
+
+    private void OnCurrencyChanged()
+    {
+        if (_closed) return;
+        if (CalcBox.Text.Length > 0) UpdateCalc();
+        if (_mode == Mode.Expanded && TabDaily.IsChecked == true) UpdateDailyUi();
+    }
+
+    private void CalcResult_Click(object sender, MouseButtonEventArgs e) => CopyCalcResult();
+
+    private void CopyCalcResult()
+    {
+        if (_calcCopy.Length == 0) return;
+        try { Clipboard.SetText(_calcCopy); } catch { return; }
+        CalcStatus.Text = L("Kopyalandı");
+    }
+
+    private void ColorTile_Click(object sender, RoutedEventArgs e) => _host.StartColorPick();
+
+    private async void ThemeTile_Click(object sender, RoutedEventArgs e)
+    {
+        ThemeTile.IsEnabled = false;
+        await SystemToggles.SetDarkAsync(!SystemToggles.IsDark());
+        ThemeTile.IsEnabled = true;
+        UpdateToolTiles();
+    }
+
+    private void NightTile_Click(object sender, RoutedEventArgs e)
+    {
+        // Bu Windows sürümünde değer tanınmazsa Gece Işığı ayarları açılır
+        if (!SystemToggles.ToggleNightLight()) { OpenUri("ms-settings:nightlight"); return; }
+        UpdateToolTiles();
+    }
+
+    private void UpdateToolTiles()
+    {
+        if (_closed) return;
+        var last = _host.Picker.Last;
+        ColorTileSwatch.Visibility = Vis(last != null);
+        ColorTileGlyph.Visibility = Vis(last == null);
+        if (last is { } c) ColorTileSwatch.Background = new SolidColorBrush(c);
+        ColorTileState.Text = last is { } lc ? ColorPicker.Hex(lc) : _settings.ColorPickHotkey ? "Win+Shift+C" : L("Ekrandan");
+        ColorTile.ToolTip = L("Ekrandaki bir rengin kodunu kopyalar") + (_settings.ColorPickHotkey ? " · Win+Shift+C" : "");
+
+        bool dark = SystemToggles.IsDark();
+        SetTile(ThemeTile, dark);
+        ThemeTileState.Text = OnOff(dark);
+
+        bool? night = SystemToggles.IsNightLightOn();
+        SetTile(NightTile, night == true);
+        NightTileState.Text = night == null ? L("Ayarlar") : OnOff(night.Value);
+    }
+
+    // ---------------------------------------------------------------- vakit ve kur
+
+    private static readonly Brush CellBg = Frozen(new SolidColorBrush(Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF)));
+    private static readonly Brush CellSub = Frozen(new SolidColorBrush(Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF)));
+    private static readonly Brush CellNextSub = Frozen(new SolidColorBrush(Color.FromArgb(0xB3, 0x22, 0x26, 0x22)));
+
+    private void OpenDaily()
+    {
+        _ = _host.Prayer.EnsureAsync();
+        _ = _host.Currency.EnsureAsync();
+        UpdateDailyUi();
+    }
+
+    private void OpenDailySettings_Click(object sender, RoutedEventArgs e) => _host.OpenSettings("weather");
+
+    private string _prayerListKey = "";
+
+    private void UpdateDailyUi()
+    {
+        if (_closed) return;
+        UpdatePrayerCompact();
+        var p = _host.Prayer;
+        bool on = _settings.PrayerEnabled;
+        bool has = on && p.HasData;
+        PrayerList.Visibility = Vis(has);
+        PrayerEmpty.Visibility = Vis(!has);
+        PrayerProblem.Text = !on ? L("Namaz vakitleri kapalı") : p.Problem ?? L("Vakitler yükleniyor…");
+        PrayerSettingsBtn.Visibility = Vis(!on || _settings.WeatherLat is null);
+        string city = _settings.WeatherCity.Split(',')[0].Trim();
+        PrayerCity.Text = city.Length > 0 ? city : L("Namaz vakitleri");
+
+        var now = DateTime.Now;
+        var next = has ? p.Next(now) : null;
+        PrayerNext.Text = next != null ? PrayerService.Until(next, next.Time - now) : "";
+        if (has)
+        {
+            string key = next?.Time.ToString("yyyyMMddHHmm") + "|" + p.Today[0].Time.ToString("yyyyMMdd");
+            if (key != _prayerListKey)
+            {
+                _prayerListKey = key;
+                PrayerList.ItemsSource = p.Today.Select(s => s == next
+                    ? new PrayerCell(s.Name, s.TimeText, TileOn, TileOnText, CellNextSub)
+                    : new PrayerCell(s.Name, s.TimeText, CellBg, Brushes.White, CellSub)).ToList();
+            }
+        }
+
+        var fx = _host.Currency;
+        var rates = fx.Rates(_settings.HomeCurrencyCode, UiCulture);
+        CurrencyList.ItemsSource = rates;
+        CurrencyList.Visibility = Vis(rates.Count > 0);
+        CurrencyProblem.Visibility = Vis(rates.Count == 0);
+        CurrencyProblem.Text = fx.Problem ?? L("Kurlar yükleniyor…");
+        CurrencyDate.Text = fx.Date is { } d ? "ECB · " + d.ToString("d MMM", UiCulture) : "";
+    }
+
+    private double CompactPrayerWidth()
+    {
+        if (CompactPrayer.Visibility != Visibility.Visible) return 0;
+        CompactPrayer.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return CompactPrayer.DesiredSize.Width;
+    }
+
+    /// <summary>Sıradaki vakte 30 dakikadan az kaldıysa çentikte geri sayım (ayar açıksa).</summary>
+    private void UpdatePrayerCompact()
+    {
+        if (_closed || CompactPrayer == null) return;
+        var now = DateTime.Now;
+        var next = _settings.PrayerEnabled && _settings.PrayerCountdown ? _host.Prayer.Next(now) : null;
+        bool show = next != null && next.Time > now && next.Time - now <= TimeSpan.FromMinutes(30);
+        bool was = CompactPrayer.Visibility == Visibility.Visible;
+        if (show) CompactPrayerText.Text = PrayerService.Until(next!, next!.Time - now);
+        CompactPrayer.Visibility = Vis(show);
+        if ((was != show || show) && _mode == Mode.Compact && IsLoaded) SetMode(Mode.Compact);
     }
 
     // ---------------------------------------------------------------- yardımcılar

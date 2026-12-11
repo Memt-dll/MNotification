@@ -39,7 +39,7 @@ public sealed class AppSettings
 
     /// <summary>Çentik sekmelerinin kimlikleri, varsayılan sırayla.</summary>
     public static readonly string[] AllTabs =
-        { "media", "control", "lyrics", "bt", "notif", "weather", "timer", "calendar", "clipboard", "shelf", "launch", "system" };
+        { "media", "control", "lyrics", "bt", "notif", "weather", "daily", "timer", "tools", "calendar", "clipboard", "shelf", "launch", "system" };
 
     public const string AccentDefault = "Default";
     /// <summary>Çentikteki vurgu rengi: "Default" (krem), "Windows" (sistem vurgu rengi) ya da <see cref="Accents"/> adı.</summary>
@@ -135,6 +135,23 @@ public sealed class AppSettings
     public double? WeatherLat { get; set; }
     public double? WeatherLon { get; set; }
 
+    /// <summary>Vakit &amp; Kur sekmesinde namaz vakitleri (hava durumundaki konuma göre).</summary>
+    public bool PrayerEnabled { get; set; } = true;
+    /// <summary>Aladhan hesaplama yöntemi (13 = Diyanet).</summary>
+    public int PrayerMethod { get; set; } = 13;
+    /// <summary>Sıradaki vakte 30 dakikadan az kalınca çentikte geri sayım.</summary>
+    public bool PrayerCountdown { get; set; }
+    /// <summary>Vakit girince çentikte bildirim.</summary>
+    public bool PrayerAlerts { get; set; }
+    /// <summary>Kurların gösterileceği ana para birimi ("" = dile göre: Türkçe ise TRY, değilse USD).</summary>
+    public string HomeCurrency { get; set; } = "";
+    /// <summary>Win + Shift + C: ekrandan renk seç.</summary>
+    public bool ColorPickHotkey { get; set; } = true;
+
+    /// <summary>Kullanılacak ana para birimi.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string HomeCurrencyCode => HomeCurrency.Length == 3 ? HomeCurrency : (Loc.English ? "USD" : "TRY");
+
     public string FontFamily { get; set; } = DefaultFont;
     public double Scale { get; set; } = 1.0;
     /// <summary>Çentik yukarı gizli mi (Ctrl+Win ile değişir).</summary>
@@ -198,6 +215,8 @@ public sealed class AppSettings
         KnownNotifApps = (KnownNotifApps ?? new()).Concat(AllowedApps).Where(a => !string.IsNullOrWhiteSpace(a))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (!AllPets.Contains(PetKind)) PetKind = PetDevil;
+        if (!PrayerService.Methods.Any(m => m.Id == PrayerMethod)) PrayerMethod = 13;
+        if (!CurrencyService.HomeChoices.Contains(HomeCurrency)) HomeCurrency = "";
         PetScale = Math.Clamp(PetScale, PetMinScale, PetMaxScale);
         PomodoroFocus = Math.Clamp(PomodoroFocus, 1, 120);
         PomodoroBreak = Math.Clamp(PomodoroBreak, 1, 60);
@@ -279,6 +298,12 @@ public sealed class AppSettings
         Accent = d.Accent;
         NetworkAlerts = d.NetworkAlerts;
         ScreenshotAlerts = d.ScreenshotAlerts;
+        PrayerEnabled = d.PrayerEnabled;
+        PrayerMethod = d.PrayerMethod;
+        PrayerCountdown = d.PrayerCountdown;
+        PrayerAlerts = d.PrayerAlerts;
+        HomeCurrency = d.HomeCurrency;
+        ColorPickHotkey = d.ColorPickHotkey;
         // Kısayollar sıfırlanmaz: kullanıcının emeği, tek tek silinebilir
         // Dil sıfırlanmaz: yeniden başlatma gerektirir
         // Seçilen şehir sıfırlanmaz: kullanıcıyı yeniden aratmamak için korunur
