@@ -245,6 +245,8 @@ public partial class SettingsWindow : Window
         CenterClockBtn.IsChecked = _settings.CenterWhilePlaying == AppSettings.CenterClock;
         CenterLyricsBtn.IsChecked = _settings.CenterWhilePlaying == AppSettings.CenterLyrics;
         CenterOffBtn.IsChecked = _settings.CenterWhilePlaying == AppSettings.CenterOff;
+        PlayerModernBtn.IsChecked = _settings.PlayerStyle != AppSettings.PlayerRetro;
+        PlayerRetroBtn.IsChecked = _settings.PlayerStyle == AppSettings.PlayerRetro;
         ThemeSystemBtn.IsChecked = _settings.Theme == AppSettings.ThemeSystem;
         ThemeLightBtn.IsChecked = _settings.Theme == AppSettings.ThemeLight;
         ThemeDarkBtn.IsChecked = _settings.Theme == AppSettings.ThemeDark;
@@ -429,6 +431,13 @@ public partial class SettingsWindow : Window
         _settings.CenterWhilePlaying = sender == CenterLyricsBtn ? AppSettings.CenterLyrics
             : sender == CenterOffBtn ? AppSettings.CenterOff
             : AppSettings.CenterClock;
+        Save();
+    }
+
+    private void Player_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.PlayerStyle = sender == PlayerRetroBtn ? AppSettings.PlayerRetro : AppSettings.PlayerModern;
         Save();
     }
 

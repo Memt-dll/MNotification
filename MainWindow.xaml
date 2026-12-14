@@ -36,6 +36,56 @@
             </Setter>
         </Style>
 
+        <!-- Retro çalar renkleri ve kabartma düğmesi -->
+        <SolidColorBrush x:Key="RetroLcd" Color="#3CF03C"/>
+        <SolidColorBrush x:Key="RetroLcdDim" Color="#1F5A1F"/>
+        <LinearGradientBrush x:Key="RetroStripes" StartPoint="0,0" EndPoint="0,2.5" MappingMode="Absolute" SpreadMethod="Repeat">
+            <GradientStop Color="#9A9AB0" Offset="0"/>
+            <GradientStop Color="#9A9AB0" Offset="0.5"/>
+            <GradientStop Color="#2A2A38" Offset="0.5"/>
+            <GradientStop Color="#2A2A38" Offset="1"/>
+        </LinearGradientBrush>
+        <Style x:Key="RetroBtn" TargetType="Button">
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Margin" Value="0,0,3,0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Foreground" Value="#1E1E28"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" CornerRadius="1" BorderThickness="1" BorderBrush="#F4F4FA">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#E2E2EA" Offset="0"/>
+                                    <GradientStop Color="#A6A6B6" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Border x:Name="inner" BorderThickness="0,0,1,1" BorderBrush="#55556A">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Opacity" Value="0.9"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#55556A"/>
+                                <Setter TargetName="inner" Property="BorderBrush" Value="#F4F4FA"/>
+                                <Setter TargetName="inner" Property="BorderThickness" Value="1,1,0,0"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="bd" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Denetim sekmesi: açılıp kapanan kare düğme -->
         <Style x:Key="ToggleTile" TargetType="Button">
             <Setter Property="Foreground" Value="White"/>
@@ -424,6 +474,7 @@
 
                         <!-- Medya -->
                         <Grid x:Name="MediaPanel">
+                        <Grid x:Name="ModernPlayer">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition/>
@@ -500,6 +551,219 @@
                                             FontSize="17" Click="Next_Click" ToolTip="Sonraki"/>
                                 </StackPanel>
                             </Grid>
+                        </Grid>
+
+                        <!-- Retro çalar: eski masaüstü çalarları gibi yeşil LCD ekran, spektrum ve kabartma düğmeler;
+                             altında son çalınanlar listesi -->
+                        <StackPanel x:Name="RetroArea" Visibility="Collapsed" VerticalAlignment="Top">
+                        <Border x:Name="RetroPlayer" CornerRadius="4" Padding="7,5,7,7"
+                                BorderThickness="1" BorderBrush="#5A5A72" VerticalAlignment="Top">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#3A3A4C" Offset="0"/>
+                                    <GradientStop Color="#262634" Offset="0.5"/>
+                                    <GradientStop Color="#1C1C27" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <StackPanel>
+                                <!-- Başlık şeridi: çizgili, ortada yazı -->
+                                <Grid Height="11" Margin="0,0,0,5">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Height="8" VerticalAlignment="Center" Background="{StaticResource RetroStripes}"/>
+                                    <TextBlock Grid.Column="1" Text="M · P L A Y E R" FontFamily="Consolas" FontSize="9"
+                                               FontWeight="Bold" Foreground="#C8C8D8" Margin="8,-1,8,0" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="2" Height="8" VerticalAlignment="Center" Background="{StaticResource RetroStripes}"/>
+                                </Grid>
+
+                                <!-- LCD -->
+                                <Border Height="72" Background="#000000" BorderThickness="1" CornerRadius="1"
+                                        BorderBrush="#0E0E14">
+                                    <Grid Margin="6,4,8,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="132"/>
+                                            <ColumnDefinition/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- Sol: durum, büyük süre, spektrum -->
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition/>
+                                            </Grid.RowDefinitions>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock x:Name="RetroState" Text="&#xE71A;" FontFamily="{StaticResource Icons}"
+                                                           FontSize="10" Foreground="{StaticResource RetroLcd}"
+                                                           VerticalAlignment="Center" Margin="1,0,8,0"/>
+                                                <TextBlock x:Name="RetroTime" Text="--:--" FontFamily="Consolas" FontSize="27"
+                                                           FontWeight="Bold" Foreground="{StaticResource RetroLcd}"
+                                                           Margin="0,-5,0,-4" Cursor="Hand"
+                                                           ToolTip="Tıkla: geçen / kalan süre"/>
+                                            </StackPanel>
+                                            <!-- Spektrum: çubuklar koddan eklenir -->
+                                            <StackPanel x:Name="RetroSpectrum" Grid.Row="1" Orientation="Horizontal"
+                                                        VerticalAlignment="Bottom" Height="22" Margin="1,0,0,0"/>
+                                        </Grid>
+
+                                        <!-- Sağ: kayan şarkı adı ve bilgiler -->
+                                        <Grid Grid.Column="1">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <Border x:Name="RetroMarqueeBox" Height="16" ClipToBounds="True">
+                                                <Canvas>
+                                                    <TextBlock x:Name="RetroMarquee" FontFamily="Consolas" FontSize="12"
+                                                               Foreground="{StaticResource RetroLcd}" Canvas.Top="0"/>
+                                                </Canvas>
+                                            </Border>
+                                            <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,0,0">
+                                                <Border BorderBrush="#2F5F2F" BorderThickness="1" Padding="4,0" Margin="0,0,6,0">
+                                                    <TextBlock x:Name="RetroApp" Text="---" FontFamily="Consolas" FontSize="10"
+                                                               Foreground="{StaticResource RetroLcd}" MaxWidth="150"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                </Border>
+                                                <TextBlock x:Name="RetroDur" FontFamily="Consolas" FontSize="10"
+                                                           Foreground="{StaticResource RetroLcdDim}" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                                                <TextBlock x:Name="RetroMono" Text="mono" FontFamily="Consolas" FontSize="9.5"
+                                                           Foreground="{StaticResource RetroLcdDim}" Margin="0,0,8,0"/>
+                                                <TextBlock x:Name="RetroStereo" Text="stereo" FontFamily="Consolas" FontSize="9.5"
+                                                           Foreground="{StaticResource RetroLcdDim}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Konum çubuğu: oluklu yol, dikdörtgen tutamaç · Tıkla/sürükle: sar · Tekerlek: ±10 sn -->
+                                <Grid x:Name="RetroSeek" Height="12" Margin="0,6,0,0" Background="Transparent">
+                                    <Border Height="6" CornerRadius="1" VerticalAlignment="Center" Background="#121219"
+                                            BorderBrush="#4A4A60" BorderThickness="0,0,1,1"/>
+                                    <Border x:Name="RetroSeekFill" Height="4" Width="0" HorizontalAlignment="Left"
+                                            VerticalAlignment="Center" Margin="1,0,0,0" Background="#2E7D32"/>
+                                    <Border x:Name="RetroSeekKnob" Width="26" Height="11" HorizontalAlignment="Left"
+                                            VerticalAlignment="Center" CornerRadius="1" BorderThickness="1,1,1,1"
+                                            BorderBrush="#F2F2F8" IsHitTestVisible="False">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#E4E4EC" Offset="0"/>
+                                                <GradientStop Color="#8E8EA0" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                </Grid>
+
+                                <!-- Düğmeler -->
+                                <DockPanel Margin="0,7,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button x:Name="RetroPrevBtn" Style="{StaticResource RetroBtn}" Content="&#xE892;"
+                                                Click="Prev_Click" ToolTip="Önceki"/>
+                                        <Button x:Name="RetroPlayBtn" Style="{StaticResource RetroBtn}" Content="&#xE768;"
+                                                Click="RetroPlay_Click" ToolTip="Oynat"/>
+                                        <Button x:Name="RetroPauseBtn" Style="{StaticResource RetroBtn}" Content="&#xE769;"
+                                                Click="RetroPause_Click" ToolTip="Duraklat"/>
+                                        <Button x:Name="RetroStopBtn" Style="{StaticResource RetroBtn}" Content="&#xE71A;"
+                                                Click="RetroStop_Click" ToolTip="Durdur"/>
+                                        <Button x:Name="RetroNextBtn" Style="{StaticResource RetroBtn}" Content="&#xE893;"
+                                                Click="Next_Click" ToolTip="Sonraki"/>
+                                    </StackPanel>
+                                    <Border DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            Background="#000000" BorderBrush="#4A4A60" BorderThickness="1" Padding="6,1">
+                                        <TextBlock x:Name="RetroLength" Text="-:--" ToolTip="Şarkının uzunluğu" FontFamily="Consolas" FontSize="10.5"
+                                                   Foreground="{StaticResource RetroLcd}"/>
+                                    </Border>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Son çalınanlar: çalma listesi penceresi gibi -->
+                        <Border x:Name="RetroPlaylist" Height="118" Margin="0,6,0,0"
+                                CornerRadius="4" Padding="7,5,7,6" BorderThickness="1" BorderBrush="#5A5A72">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#3A3A4C" Offset="0"/>
+                                    <GradientStop Color="#262634" Offset="0.5"/>
+                                    <GradientStop Color="#1C1C27" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid Height="11" Margin="0,0,0,5">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Height="8" VerticalAlignment="Center" Background="{StaticResource RetroStripes}"/>
+                                    <TextBlock Grid.Column="1" Text="SON ÇALINANLAR" FontFamily="Consolas" FontSize="9"
+                                               FontWeight="Bold" Foreground="#C8C8D8" Margin="8,-1,8,0" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="2" Height="8" VerticalAlignment="Center" Background="{StaticResource RetroStripes}"/>
+                                </Grid>
+
+                                <Border Grid.Row="1" Background="#000000" BorderThickness="1" BorderBrush="#0E0E14" CornerRadius="1">
+                                    <Grid>
+                                        <ScrollViewer x:Name="RetroListScroll" VerticalScrollBarVisibility="Hidden" Margin="4,2">
+                                            <ItemsControl x:Name="RetroList">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid x:Name="row" Height="14" Background="Transparent" ToolTip="{Binding Info}">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                                <ColumnDefinition/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock x:Name="num" FontFamily="Arial" FontSize="10.5"
+                                                                       Foreground="{StaticResource RetroLcd}" Margin="0,0,4,0"
+                                                                       Text="{Binding NumberText}"/>
+                                                            <TextBlock x:Name="name" Grid.Column="1" Text="{Binding Display}" FontFamily="Arial"
+                                                                       FontSize="10.5" Foreground="{StaticResource RetroLcd}"
+                                                                       TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock x:Name="dur" Grid.Column="2" Text="{Binding DurationText}" FontFamily="Arial"
+                                                                       FontSize="10.5" Foreground="{StaticResource RetroLcd}" Margin="8,0,0,0"/>
+                                                        </Grid>
+                                                        <DataTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                                <Setter TargetName="num" Property="Foreground" Value="White"/>
+                                                                <Setter TargetName="name" Property="Foreground" Value="White"/>
+                                                                <Setter TargetName="dur" Property="Foreground" Value="White"/>
+                                                            </DataTrigger>
+                                                            <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="row" Property="Background" Value="#0000C6"/>
+                                                            </Trigger>
+                                                        </DataTemplate.Triggers>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                        <TextBlock x:Name="RetroListEmpty" Text="Henüz çalınan şarkı yok" FontFamily="Arial"
+                                                   FontSize="10.5" Foreground="{StaticResource RetroLcdDim}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </Border>
+
+                                <DockPanel Grid.Row="2" Margin="0,5,0,0">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource RetroBtn}" Width="64" Margin="0"
+                                            Click="RetroClearList_Click" ToolTip="Listeyi temizle">
+                                        <TextBlock Text="TEMİZLE" FontFamily="Arial" FontSize="8" FontWeight="Bold"/>
+                                    </Button>
+                                    <Border HorizontalAlignment="Left" VerticalAlignment="Center" Background="#000000"
+                                            BorderBrush="#4A4A60" BorderThickness="1" Padding="6,1">
+                                        <TextBlock x:Name="RetroListInfo" FontFamily="Consolas" FontSize="10"
+                                                   Foreground="{StaticResource RetroLcd}"/>
+                                    </Border>
+                                </DockPanel>
+                            </Grid>
+                        </Border>
+                        </StackPanel>
                         </Grid>
 
                         <!-- Bluetooth: her cihaz ayrı kart -->
@@ -1466,7 +1730,9 @@
                 </Grid>
 
                 <!-- Yılbaşı: kar ve sağ üstteki ağaç (XmasDecor.cs) -->
-                <Canvas x:Name="XmasLayer" IsHitTestVisible="False" Visibility="Collapsed"/>
+                <Canvas x:Name="XmasLayer" Visibility="Collapsed"/> <!-- yalnızca ağaç tıklanır, arka planı yok -->
+                <!-- Yılbaşı: panelde karların önünde dolaşan ren geyikli Noel Baba kızağı (XmasDecor.cs) -->
+                <Canvas x:Name="SantaLayer" IsHitTestVisible="False" Visibility="Collapsed"/>
             </Grid>
         </Border>
 

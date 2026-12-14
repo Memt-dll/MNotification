@@ -346,6 +346,7 @@ public sealed class PanelPet
     /// <summary>Müzik çalıyor: yerinde dans eder.</summary>
     public bool Dancing { get; set; }
 
+
     public PanelPet(Canvas layer, FrameworkElement perch, Border island)
     {
         _layer = layer;
@@ -373,6 +374,8 @@ public sealed class PanelPet
         BuildCarrot();
         BuildStub();
         _layer.Children.Add(_storm);         // kasırga önde: alt gövdeyi sarar
+        _layer.Children.Add(_hatHost);       // yılbaşı şapkası karakterin önünde
+        BuildHat();
         ApplyScale(1);
 
         _img.MouseLeftButtonDown += OnDown;
@@ -628,6 +631,7 @@ public sealed class PanelPet
         _img.Source = Frame(_skin, f.MouthOpen, legs, _blink > 0 ? 'B' : _lookRight ? '>' : '<', f.Back, f.Ear);
         Canvas.SetLeft(_img, _x);
         Canvas.SetTop(_img, _y);
+        UpdateHat();
     }
 
     /// <summary>Bir karede çizilecek duruş.</summary>
@@ -1131,6 +1135,115 @@ public sealed class PanelPet
         foreach (var r in _trail) r.Visibility = Visibility.Collapsed;
         _web.Visibility = _webDot.Visibility = Visibility.Collapsed;
         _rot.Angle = 0;
+    }
+
+    // ---------------------------------------------------------------- yılbaşı şapkası
+
+    // Sağa bakarken ucu arkaya (sola) sarkan Noel Baba şapkası; sola bakınca aynalanır.
+    // R kırmızı, r koyu kırmızı, W beyaz kürk, w kürk gölgesi
+    private static readonly string[] HatRows =
+    {
+        "WW...........",
+        "WwRR.........",
+        "..RRRr.......",
+        "...RRRRRr....",
+        "..RRRRRRRRr..",
+        ".RRRRRRRRRRr.",
+        "WWWWWWWWWWWWW",
+        "wWWWWWWWWWWWw",
+    };
+    private const int HatCols = 13;
+    private static readonly Dictionary<char, Brush> HatPalette = new()
+    {
+        ['R'] = Frozen("#D7263D"), ['r'] = Frozen("#9E1A2C"), ['W'] = Frozen("#F7F7F7"), ['w'] = Frozen("#C9CFDC"),
+    };
+
+    private bool _festive;
+    private readonly Canvas _hatHost = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    private readonly Image _hat = new() { Stretch = Stretch.Fill, IsHitTestVisible = false };
+    private ImageSource? _hatRight, _hatLeft;
+    private Skin? _hatSkin;
+    private int _skullRow, _skullL, _skullR;
+
+    /// <summary>Yılbaşı süsleri açık: karakterin başında Noel Baba şapkası olur.</summary>
+    public bool Festive
+    {
+        get => _festive;
+        set
+        {
+            if (_festive == value) return;
+            _festive = value;
+            if (!value) _hatHost.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void BuildHat()
+    {
+        RenderOptions.SetEdgeMode(_hat, EdgeMode.Aliased);
+        RenderOptions.SetBitmapScalingMode(_hat, BitmapScalingMode.NearestNeighbor);
+        _hatHost.Children.Add(_hat);
+        // Karakterle aynı ölçek / dönme dönüşümleri: zıplarken, dönerken şapka da onunla hareket eder
+        _hatHost.RenderTransform = _img.RenderTransform;
+        _hatRight = HatImage(mirror: false);
+        _hatLeft = HatImage(mirror: true);
+    }
+
+    private static ImageSource HatImage(bool mirror)
+    {
+        var g = new DrawingGroup();
+        for (int r = 0; r < HatRows.Length; r++)
+            for (int c = 0; c < HatCols; c++)
+            {
+                char ch = HatRows[r][mirror ? HatCols - 1 - c : c];
+                if (ch == '.') continue;
+                g.Children.Add(new GeometryDrawing(HatPalette[ch], null, new RectangleGeometry(new Rect(c, r, 1, 1))));
+            }
+        g.Freeze();
+        var img = new DrawingImage(g);
+        img.Freeze();
+        return img;
+    }
+
+    /// <summary>Başın üstü: en az 9 piksellik kesintisiz ilk satır (kulakların altı).</summary>
+    private void MeasureSkull()
+    {
+        if (_hatSkin == _skin) return;
+        _hatSkin = _skin;
+        _skullRow = 2; _skullL = 2; _skullR = Cols - 3;
+        for (int r = 0; r < _skin.Head.Length; r++)
+        {
+            string row = _skin.Head[r];
+            int best = 0, bestL = 0, run = 0;
+            for (int c = 0; c < row.Length; c++)
+            {
+                run = row[c] == '.' ? 0 : run + 1;
+                if (run > best) { best = run; bestL = c - run + 1; }
+            }
+            if (best < 9) continue;
+            _skullRow = r; _skullL = bestL; _skullR = bestL + best - 1;
+            break;
+        }
+    }
+
+    /// <summary>Şapkayı karakterin kafasına oturtur (karakterle aynı kutuda, kafanın üstüne taşarak).</summary>
+    private void UpdateHat()
+    {
+        bool show = _festive && _enabled && !double.IsNaN(_x) && _img.Visibility == Visibility.Visible
+                    && _scale.ScaleY > 0.3; // deliğe girerken / gömülürken gizlenir
+        if (!show) { _hatHost.Visibility = Visibility.Collapsed; return; }
+        MeasureSkull();
+        double px = BasePx * _s;
+        _hatHost.Width = _w; _hatHost.Height = _h;
+        _hat.Width = HatCols * px;
+        _hat.Height = HatRows.Length * px;
+        _hat.Source = _lookRight ? _hatRight : _hatLeft;
+        double center = (_skullL + _skullR + 1) / 2.0;
+        Canvas.SetLeft(_hat, (center - HatCols / 2.0) * px);
+        // Kürk bandı kafanın en üst satırına biner
+        Canvas.SetTop(_hat, (_skullRow + 1 - HatRows.Length) * px);
+        Canvas.SetLeft(_hatHost, _x);
+        Canvas.SetTop(_hatHost, _y);
+        _hatHost.Visibility = Visibility.Visible;
     }
 
     // ---------------------------------------------------------------- kasırga

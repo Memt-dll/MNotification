@@ -37,6 +37,15 @@ internal static class Demo
         return img;
     }
 
+    /// <summary>Son çalınanlar listesi için uydurma şarkılar (eskiden yeniye).</summary>
+    public static readonly (string Artist, string Title, TimeSpan Duration)[] RecentTracks =
+    {
+        ("Paper Moons", "Static Summer", TimeSpan.FromSeconds(201)),
+        ("Lumen Drift", "Glass Harbor", TimeSpan.FromSeconds(244)),
+        ("The Quiet Hours", "Low Tide", TimeSpan.FromSeconds(187)),
+        ("Velvet Arcade", "Midnight Transit", TimeSpan.FromSeconds(263)),
+    };
+
     public static IEnumerable<NotifItem> Notifications() => new[]
     {
         new NotifItem { App = "Takvim", Title = "Ekip toplantısı", Body = "15:30 · Toplantı odası 2", Time = "15:12" },

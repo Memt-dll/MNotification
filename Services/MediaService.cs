@@ -31,6 +31,10 @@ public sealed class MediaService
     public ImageSource? AmbientArt { get; private set; }
     public bool HasMedia => (_session != null || Demo.On) && Title.Length > 0;
 
+    /// <summary>Son çalınan şarkılar, en yenisi başta (yalnızca bellekte, uygulama kapanınca silinir).</summary>
+    public System.Collections.ObjectModel.ObservableCollection<RecentTrack> Recent { get; } = new();
+    private const int MaxRecent = 100;
+
     /// <summary>Herhangi bir bilgi değişti (UI thread).</summary>
     public event Action? Changed;
     /// <summary>Yeni bir şarkı / video başladı (UI thread).</summary>
@@ -52,6 +56,9 @@ public sealed class MediaService
             Title = Demo.Title; Artist = Demo.Artist; AppName = Demo.App;
             IsPlaying = true; CanSeek = true;
             Art = AmbientArt = Demo.Cover();
+            foreach (var (a, t, d) in Demo.RecentTracks.Reverse())
+                Recent.Insert(0, new RecentTrack(t, a, "Spotify") { Duration = d });
+            AddRecent();
             _ready = true;
             Changed?.Invoke();
             return;
@@ -269,10 +276,52 @@ public sealed class MediaService
             }
 
             ReadPlayback();
+            AddRecent();
             Changed?.Invoke();
             if (newTrack && _ready) TrackChanged?.Invoke();
         }
         catch { }
+    }
+
+    /// <summary>Çalan şarkıyı son çalınanların başına ekler (aynı şarkı art arda eklenmez).</summary>
+    private void AddRecent()
+    {
+        if (!HasMedia) { SetCurrent(); return; }
+        var top = Recent.Count > 0 ? Recent[0] : null;
+        if (top != null && top.Title == Title && top.App == AppName)
+        {
+            // Tarayıcılar sanatçıyı başlıktan biraz sonra gönderir: aynı kaydı güncelle
+            if (top.Artist != Artist && Artist.Length > 0) Recent[0] = new RecentTrack(Title, Artist, AppName) { Duration = top.Duration };
+            SetCurrent();
+            return;
+        }
+        Recent.Insert(0, new RecentTrack(Title, Artist, AppName));
+        while (Recent.Count > MaxRecent) Recent.RemoveAt(Recent.Count - 1);
+        SetCurrent();
+    }
+
+    private void SetCurrent()
+    {
+        for (int i = 0; i < Recent.Count; i++)
+        {
+            Recent[i].IsCurrent = i == 0 && HasMedia;
+            Recent[i].Number = i + 1;
+        }
+    }
+
+    /// <summary>Çalan şarkının süresi öğrenilince listedeki kaydına yazılır.</summary>
+    public void NoteDuration(TimeSpan duration)
+    {
+        if (Recent.Count == 0 || !Recent[0].IsCurrent || duration <= TimeSpan.Zero) return;
+        Recent[0].Duration = duration;
+    }
+
+    public void ClearRecent()
+    {
+        var current = HasMedia && Recent.Count > 0 && Recent[0].IsCurrent ? Recent[0] : null;
+        Recent.Clear();
+        if (current != null) Recent.Add(current);
+        SetCurrent();
     }
 
     private static string ArtKey(byte[]? b)
@@ -332,6 +381,15 @@ public sealed class MediaService
     public Task PlayPauseAsync() => _session?.TryTogglePlayPauseAsync().AsTask() ?? Task.CompletedTask;
     public Task NextAsync() => _session?.TrySkipNextAsync().AsTask() ?? Task.CompletedTask;
     public Task PreviousAsync() => _session?.TrySkipPreviousAsync().AsTask() ?? Task.CompletedTask;
+    public Task PlayAsync() => _session?.TryPlayAsync().AsTask() ?? Task.CompletedTask;
+    public Task PauseAsync() => _session?.TryPauseAsync().AsTask() ?? Task.CompletedTask;
+    /// <summary>Durdur: uygulama desteklemiyorsa duraklatır.</summary>
+    public async Task StopAsync()
+    {
+        if (_session == null) return;
+        try { if (!await _session.TryStopAsync()) await _session.TryPauseAsync(); }
+        catch { }
+    }
 
     private static string PrettyAppName(string id)
     {
@@ -358,4 +416,45 @@ public sealed class MediaService
             _ => n.Length > 0 ? char.ToUpper(n[0]) + n[1..] : n
         };
     }
+}
+
+/// <summary>Son çalınanlar listesindeki bir şarkı.</summary>
+public sealed class RecentTrack(string title, string artist, string app) : System.ComponentModel.INotifyPropertyChanged
+{
+    public string Title { get; } = title;
+    public string Artist { get; } = artist;
+    public string App { get; } = app;
+    public DateTime PlayedAt { get; } = DateTime.Now;
+
+    public string Display => Artist.Length > 0 ? $"{Artist} - {Title}" : Title;
+
+    private int _number;
+    /// <summary>Listedeki sıra (1 = en yeni).</summary>
+    public int Number
+    {
+        get => _number;
+        set { if (_number == value) return; _number = value; Raise(nameof(NumberText)); }
+    }
+    public string NumberText => $"{_number}.";
+    public string Info => $"{App} · {PlayedAt:HH:mm}";
+
+    private TimeSpan? _duration;
+    public TimeSpan? Duration
+    {
+        get => _duration;
+        set { if (_duration == value) return; _duration = value; Raise(nameof(Duration)); Raise(nameof(DurationText)); }
+    }
+    public string DurationText => _duration is { } d
+        ? (d.TotalHours >= 1 ? d.ToString(@"h\:mm\:ss") : d.ToString(@"m\:ss")) : "";
+
+    private bool _isCurrent;
+    /// <summary>Şu an çalan şarkı (listede beyaz gösterilir).</summary>
+    public bool IsCurrent
+    {
+        get => _isCurrent;
+        set { if (_isCurrent == value) return; _isCurrent = value; Raise(nameof(IsCurrent)); }
+    }
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    private void Raise(string n) => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(n));
 }

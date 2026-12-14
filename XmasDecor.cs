@@ -36,7 +36,7 @@ public sealed class XmasDecor
 
     private sealed class Flake
     {
-        public readonly Ellipse E = new() { Fill = SnowBrush };
+        public readonly Ellipse E = new() { Fill = SnowBrush, IsHitTestVisible = false };
         public double X, Y, Vy, Sway, Size;
     }
 
@@ -66,15 +66,23 @@ public sealed class XmasDecor
     /// <summary>Çentik "Dynamic Island" biçiminde mi (üst kenar da serbest; kablo dört kenarı dolaşır).</summary>
     public bool Island { get; set; }
 
-    public XmasDecor(Canvas layer, Canvas outer, Border island)
+    public XmasDecor(Canvas layer, Canvas outer, Canvas santa, Border island)
     {
         _layer = layer;
         _outer = outer;
         _outer.IsHitTestVisible = false;
         _outer.Children.Add(_wrap);
         _island = island;
-        _layer.IsHitTestVisible = false;
+        _santaLayer = santa;
+        // Katmanın arka planı yok: yalnızca ağaç tıklanır, geri kalan tıklamalar alttaki içeriğe geçer
+        _layer.IsHitTestVisible = true;
         _tree = BuildTree();
+        _tree.Background = Brushes.Transparent;
+        _tree.Cursor = System.Windows.Input.Cursors.Hand;
+        _tree.ToolTip = Services.Loc.L("Ağacı salla");
+        _tree.MouseLeftButtonDown += (_, e) => { e.Handled = true; ShakeTree(); };
+        _tree.MouseLeftButtonUp += (_, e) => e.Handled = true;
+        BuildSanta();
         _timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(40) };
         _timer.Tick += (_, _) => Animate();
         _island.SizeChanged += (_, _) => Relayout();
@@ -86,9 +94,17 @@ public sealed class XmasDecor
         set
         {
             _enabled = value;
-            _layer.Visibility = _outer.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            _layer.Visibility = _outer.Visibility = _santaLayer.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
             if (value) { _lastSize = default; Relayout(); _timer.Start(); }
-            else _timer.Stop();
+            else
+            {
+                _timer.Stop();
+                _flying = false;
+                _sleigh.Visibility = Visibility.Collapsed;
+                foreach (var p in _pieces) p.Hide();
+                foreach (var (e, _) in _sparkles) _santaLayer.Children.Remove(e);
+                _sparkles.Clear();
+            }
         }
     }
 
@@ -163,6 +179,7 @@ public sealed class XmasDecor
 
         PlaceTree(w, h, cr);
         _layer.Children.Add(_tree);
+        foreach (var p in _pieces) _layer.Children.Add(p.Element); // ağaçtan saçılanlar ağacın önünde
         Animate(advance: false);
     }
 
@@ -336,6 +353,354 @@ public sealed class XmasDecor
 
         foreach (var (ball, phase) in _balls)
             ball.Opacity = phase == 0 ? 0.8 + 0.2 * Math.Sin(_t * 6) : 0.6 + 0.4 * (0.5 + 0.5 * Math.Sin(_t * 5 + phase));
+
+        if (advance)
+        {
+            StepSanta(w, h);
+            StepPieces(h);
+            if (_treeShake > 0)
+            {
+                _treeShake--;
+                _treeRot.Angle = 9 * (_treeShake / 14.0) * Math.Sin(_treeShake * 1.4);
+            }
+        }
+    }
+
+    // ================================================================ Noel Baba kızağı
+
+    private readonly Canvas _santaLayer;
+    private readonly Image _sleigh = new() { Stretch = Stretch.Fill, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    private readonly ScaleTransform _sleighFlip = new(1, 1);
+    private ImageSource[] _sleighFrames = Array.Empty<ImageSource>();
+    private readonly List<(Ellipse E, double Life)> _sparkles = new();
+    private bool _flying;
+    private double _syTarget;
+    private double _sx, _sy, _sdir, _sphase;
+    private int _sframe;
+    private const double SleighPx = 2;
+
+    // Sola uçan kızak: iki ren geyiği (biri burnu kırmızı), dizginler, Noel Baba ve hediye çuvalı
+    private static readonly string[] Deer =
+    {
+        "A..A......",
+        ".AA.......",
+        ".BB.......",
+        "NBEB......",
+        "..BBBBBBBB",
+        "..BBBBBBBB",
+        "...bbbbbB.",
+    };
+    private static readonly string[][] DeerLegs =
+    {
+        new[] { "...B.B.B.B", "...B.B.B.B" },
+        new[] { "..B..BB..B", ".B...B...B" },
+    };
+    private static readonly string[] Sleigh =
+    {
+        "........WRR......",
+        "........RRRR.....",
+        "........WWWW.GGG.",
+        "........FEFF.GGGG",
+        "........WWWW.GGGG",
+        "C......RRWWRRGGGG",
+        "CC.....CCCCCCCCCC",
+        ".CCCCCCCCCCCCCCCC",
+        "..CCCCCCCCCCCCCC.",
+        "..Y.........Y....",
+        "YYYYYYYYYYYYYYYY.",
+    };
+    private static readonly Dictionary<char, Brush> SantaPalette = new()
+    {
+        ['A'] = Frozen(new SolidColorBrush(Color.FromRgb(0xD8, 0xB0, 0x70))),
+        ['B'] = Frozen(new SolidColorBrush(Color.FromRgb(0x8B, 0x5A, 0x2B))),
+        ['b'] = Frozen(new SolidColorBrush(Color.FromRgb(0xC0, 0x92, 0x60))),
+        ['N'] = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0x3B, 0x3B))),
+        ['E'] = Frozen(new SolidColorBrush(Color.FromRgb(0x11, 0x11, 0x11))),
+        ['L'] = Frozen(new SolidColorBrush(Color.FromRgb(0x6A, 0x42, 0x20))),
+        ['R'] = Frozen(new SolidColorBrush(Color.FromRgb(0xD7, 0x26, 0x3D))),
+        ['W'] = Frozen(new SolidColorBrush(Color.FromRgb(0xF4, 0xF4, 0xF4))),
+        ['F'] = Frozen(new SolidColorBrush(Color.FromRgb(0xF2, 0xC6, 0xA0))),
+        ['G'] = Frozen(new SolidColorBrush(Color.FromRgb(0x9A, 0x70, 0x40))),
+        ['C'] = Frozen(new SolidColorBrush(Color.FromRgb(0xC0, 0x18, 0x2E))),
+        ['Y'] = Frozen(new SolidColorBrush(Color.FromRgb(0xE8, 0xC0, 0x40))),
+    };
+    private const int SleighCols = 43, SleighRows = 11;
+
+    private void BuildSanta()
+    {
+        RenderOptions.SetEdgeMode(_sleigh, EdgeMode.Aliased);
+        RenderOptions.SetBitmapScalingMode(_sleigh, BitmapScalingMode.NearestNeighbor);
+        _sleigh.Width = SleighCols * SleighPx;
+        _sleigh.Height = SleighRows * SleighPx;
+        _sleigh.RenderTransformOrigin = new Point(0.5, 0.5);
+        _sleigh.RenderTransform = _sleighFlip;
+        _sleighFrames = new[] { SleighFrame(0), SleighFrame(1) };
+        _santaLayer.Children.Add(_sleigh);
+    }
+
+    private static ImageSource SleighFrame(int legs)
+    {
+        var grid = new char[SleighRows, SleighCols];
+        for (int r = 0; r < SleighRows; r++) for (int c = 0; c < SleighCols; c++) grid[r, c] = '.';
+        void Stamp(string[] rows, int top, int left)
+        {
+            for (int r = 0; r < rows.Length; r++)
+                for (int c = 0; c < rows[r].Length; c++)
+                    if (rows[r][c] != '.') grid[top + r, left + c] = rows[r][c];
+        }
+        // Öndeki geyik bir kare ileride: koşarken bacakları ters adım atar
+        Stamp(Deer, 2, 0); Stamp(DeerLegs[legs], 9, 0);
+        Stamp(Deer, 2, 12); Stamp(DeerLegs[1 - legs], 9, 12);
+        for (int c = 10; c <= 11; c++) grid[6, c] = 'L';     // dizginler
+        for (int c = 22; c <= 25; c++) grid[6, c] = 'L';
+        Stamp(Sleigh, 0, 26);
+
+        var g = new DrawingGroup();
+        for (int r = 0; r < SleighRows; r++)
+            for (int c = 0; c < SleighCols; c++)
+                if (grid[r, c] != '.')
+                    g.Children.Add(new GeometryDrawing(SantaPalette[grid[r, c]], null, new RectangleGeometry(new Rect(c, r, 1, 1))));
+        g.Freeze();
+        var img = new DrawingImage(g);
+        img.Freeze();
+        return img;
+    }
+
+    /// <summary>
+    /// Panel açıkken kızak karların önünde sürekli dolaşır: kenara gelince döner, her dönüşte başka bir yüksekliğe
+    /// süzülür; arkasında yıldız tozu bırakır.
+    /// </summary>
+    private void StepSanta(double w, double h)
+    {
+        bool room = h >= 100; // yalnızca açık panelde (kompakt çentik çok dar)
+        if (!room)
+        {
+            if (_flying) { _flying = false; _sleigh.Visibility = Visibility.Collapsed; }
+            foreach (var (e, _) in _sparkles) _santaLayer.Children.Remove(e);
+            _sparkles.Clear();
+            return;
+        }
+
+        double sw = _sleigh.Width, sh = _sleigh.Height;
+        double maxY = Math.Max(6, h - sh - 10);
+        if (!_flying)
+        {
+            // Panel açılınca hemen, rastgele bir yerden uçmaya başlar
+            _flying = true;
+            _sdir = _rnd.Next(2) == 0 ? -1 : 1;
+            _sx = 8 + _rnd.NextDouble() * Math.Max(0, w - sw - 16);
+            _sy = _syTarget = 6 + _rnd.NextDouble() * (maxY - 6);
+            _sphase = _rnd.NextDouble() * Math.PI * 2;
+            _sleighFlip.ScaleX = _sdir < 0 ? 1 : -1;            // görüntü sola bakıyor: sağa giderken aynala
+            _sleigh.Visibility = Visibility.Visible;
+        }
+
+        _sx += _sdir * 1.8;
+        // Kenara gelince geri döner ve başka bir yüksekliğe süzülür
+        if (_sdir < 0 && _sx <= 6 || _sdir > 0 && _sx + sw >= w - 6)
+        {
+            _sdir = -_sdir;
+            _sleighFlip.ScaleX = _sdir < 0 ? 1 : -1;
+            _syTarget = 6 + _rnd.NextDouble() * (maxY - 6);
+        }
+        _sx = Math.Clamp(_sx, 6, Math.Max(6, w - sw - 6));
+        _sy += (_syTarget - _sy) * 0.02;
+        double y = Math.Clamp(_sy + Math.Sin(_t * 2.2 + _sphase) * 4, 2, Math.Max(2, h - sh - 4));
+        if (_tickCount++ % 4 == 0) { _sframe ^= 1; _sleigh.Source = _sleighFrames[_sframe]; }
+        Canvas.SetLeft(_sleigh, _sx);
+        Canvas.SetTop(_sleigh, y);
+
+        DropFromSleigh(y);
+
+        // Kızağın arkasından dökülen yıldız tozu
+        if (_tickCount % 2 == 0)
+        {
+            var e = new Ellipse
+            {
+                Width = 2, Height = 2, IsHitTestVisible = false,
+                Fill = _rnd.Next(3) == 0 ? BulbBrushes[1] : SnowBrush,
+            };
+            double tailX = _sdir < 0 ? _sx + _sleigh.Width - 4 : _sx + 4;
+            Canvas.SetLeft(e, tailX + (_rnd.NextDouble() - 0.5) * 4);
+            Canvas.SetTop(e, y + _sleigh.Height - 4 + (_rnd.NextDouble() - 0.5) * 6);
+            _santaLayer.Children.Add(e);
+            _sparkles.Add((e, 1));
+        }
+        for (int i = _sparkles.Count - 1; i >= 0; i--)
+        {
+            var (e, life) = _sparkles[i];
+            life -= 0.04;
+            if (life <= 0) { _santaLayer.Children.Remove(e); _sparkles.RemoveAt(i); continue; }
+            e.Opacity = life * 0.8;
+            Canvas.SetTop(e, Canvas.GetTop(e) + 0.4);
+            _sparkles[i] = (e, life);
+        }
+    }
+
+    private int _tickCount;
+
+    // ================================================================ ağacı sallayınca: kar ve hediye paketleri
+
+    private readonly RotateTransform _treeRot = new();
+    private int _treeShake;
+
+    private sealed class Piece
+    {
+        public FrameworkElement Element = null!;
+        public RotateTransform Rot = new();
+        public double X, Y, Vx, Vy, Spin, Size, Fade;
+        public bool Gift, Live, Landed;
+        public void Hide() { Live = false; Element.Visibility = Visibility.Collapsed; }
+    }
+    private readonly List<Piece> _pieces = new();
+    private const int MaxGifts = 14, MaxSnowBits = 45;
+
+    private static readonly (Color Box, Color Ribbon)[] GiftColors =
+    {
+        (Color.FromRgb(0xE0, 0x30, 0x48), Color.FromRgb(0xFF, 0xD2, 0x3F)),
+        (Color.FromRgb(0x2E, 0x9E, 0x5B), Color.FromRgb(0xF4, 0xF4, 0xF4)),
+        (Color.FromRgb(0x3D, 0x7D, 0xFF), Color.FromRgb(0xFF, 0x8A, 0xB8)),
+        (Color.FromRgb(0xFF, 0xD2, 0x3F), Color.FromRgb(0xE0, 0x30, 0x48)),
+        (Color.FromRgb(0xA4, 0x5B, 0xFF), Color.FromRgb(0x7F, 0xE8, 0xC8)),
+    };
+
+    private Piece NewGift(int i)
+    {
+        var (box, ribbon) = GiftColors[i % GiftColors.Length];
+        var boxB = Frozen(new SolidColorBrush(box));
+        var ribB = Frozen(new SolidColorBrush(ribbon));
+        var c = new Canvas { Width = 8, Height = 8, IsHitTestVisible = false };
+        c.Children.Add(new Rectangle { Width = 8, Height = 6, Fill = boxB, Margin = new Thickness(0, 2, 0, 0) });
+        c.Children.Add(new Rectangle { Width = 2, Height = 6, Fill = ribB, Margin = new Thickness(3, 2, 0, 0) });
+        c.Children.Add(new Rectangle { Width = 8, Height = 1.5, Fill = ribB, Margin = new Thickness(0, 4.2, 0, 0) });
+        c.Children.Add(new Ellipse { Width = 3, Height = 2.4, Fill = ribB, Margin = new Thickness(1.2, 0, 0, 0) }); // fiyonk
+        c.Children.Add(new Ellipse { Width = 3, Height = 2.4, Fill = ribB, Margin = new Thickness(3.8, 0, 0, 0) });
+        var p = new Piece { Element = c, Gift = true, Size = 8 };
+        c.RenderTransformOrigin = new Point(0.5, 0.5);
+        c.RenderTransform = p.Rot;
+        c.Visibility = Visibility.Collapsed;
+        return p;
+    }
+
+    private Piece NewSnowBit()
+    {
+        var e = new Ellipse { Fill = SnowBrush, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        return new Piece { Element = e };
+    }
+
+    /// <summary>Ağaçtan ve kızaktan dökülen hediye / kar parçalarının havuzu (ilk gerektiğinde bir kez oluşturulur).</summary>
+    private void EnsurePieces()
+    {
+        if (_pieces.Count > 0) return;
+        for (int i = 0; i < MaxGifts; i++) _pieces.Add(NewGift(i));
+        for (int i = 0; i < MaxSnowBits; i++) _pieces.Add(NewSnowBit());
+        foreach (var p in _pieces) _layer.Children.Add(p.Element);
+    }
+
+    /// <summary>Kızağın çuvalından arkasına kar ve arada bir hediye paketi düşer.</summary>
+    private void DropFromSleigh(double y)
+    {
+        EnsurePieces();
+        double sw = _sleigh.Width;
+        // Çuval kızağın arka ucunda (sola giderken sağda, sağa giderken solda)
+        double sackX = _sdir < 0 ? _sx + sw - 7 : _sx + 7;
+        double sackY = y + 8;
+
+        if (_tickCount % 5 == 0 && _pieces.FirstOrDefault(p => !p.Gift && !p.Live) is { } s)
+        {
+            s.Size = 1.5 + _rnd.NextDouble() * 1.8;
+            ((Ellipse)s.Element).Width = ((Ellipse)s.Element).Height = s.Size;
+            s.X = sackX + (_rnd.NextDouble() - 0.5) * 6;
+            s.Y = sackY + _rnd.NextDouble() * 4;
+            s.Vx = -_sdir * (0.2 + _rnd.NextDouble() * 0.5);   // kızağın gittiği yönün tersine savrulur
+            s.Vy = _rnd.NextDouble() * 0.4;
+            Launch(s);
+        }
+        if (--_giftWait <= 0 && _pieces.FirstOrDefault(p => p.Gift && !p.Live) is { } g)
+        {
+            g.X = sackX;
+            g.Y = sackY;
+            g.Vx = -_sdir * (0.3 + _rnd.NextDouble() * 0.6);
+            g.Vy = -(0.3 + _rnd.NextDouble() * 0.8);           // çuvaldan hafifçe zıplayıp düşer
+            g.Spin = (_rnd.NextDouble() - 0.5) * 16;
+            g.Rot.Angle = _rnd.Next(360);
+            Launch(g);
+            _giftWait = 35 + _rnd.Next(55);                    // 1,5–3,5 sn'de bir paket
+        }
+    }
+
+    private int _giftWait = 20;
+
+    /// <summary>Ağaç sallanır; dallarından kar savrulur ve hediye paketleri düşer.</summary>
+    private void ShakeTree()
+    {
+        if (!_enabled) return;
+        EnsurePieces();
+        _treeShake = 14;
+
+        double s = _tree.RenderTransform is TransformGroup tg && tg.Children[0] is ScaleTransform st ? st.ScaleX : 1;
+        double tx = Canvas.GetLeft(_tree), ty = Canvas.GetTop(_tree);
+        double tw = TreeW * s, th = TreeH * s;
+        bool small = _lastSize.Height < 45;
+
+        int gifts = small ? 2 + _rnd.Next(2) : 3 + _rnd.Next(3);
+        int snow = small ? 10 : 18;
+        foreach (var p in _pieces.Where(p => p.Gift && !p.Live).Take(gifts))
+        {
+            p.X = tx + tw / 2 + (_rnd.NextDouble() - 0.5) * tw;
+            p.Y = ty + th * (0.3 + _rnd.NextDouble() * 0.4);
+            p.Vx = -(0.6 + _rnd.NextDouble() * 2.2);            // ağaç sağda: paketler panelin içine doğru savrulur
+            p.Vy = -(1.2 + _rnd.NextDouble() * 1.8);
+            p.Spin = (_rnd.NextDouble() - 0.5) * 24;
+            p.Rot.Angle = _rnd.Next(360);
+            Launch(p);
+        }
+        foreach (var p in _pieces.Where(p => !p.Gift && !p.Live).Take(snow))
+        {
+            p.Size = 1.5 + _rnd.NextDouble() * 2;
+            ((Ellipse)p.Element).Width = ((Ellipse)p.Element).Height = p.Size;
+            p.X = tx + _rnd.NextDouble() * tw;
+            p.Y = ty + _rnd.NextDouble() * th * 0.8;
+            p.Vx = (_rnd.NextDouble() - 0.7) * 2.4;
+            p.Vy = -(0.4 + _rnd.NextDouble() * 1.6);
+            Launch(p);
+        }
+    }
+
+    private static void Launch(Piece p)
+    {
+        p.Live = true; p.Landed = false; p.Fade = 1;
+        p.Element.Opacity = 1;
+        p.Element.Visibility = Visibility.Visible;
+    }
+
+    private void StepPieces(double h)
+    {
+        foreach (var p in _pieces)
+        {
+            if (!p.Live) continue;
+            if (!p.Landed)
+            {
+                p.Vy += p.Gift ? 0.22 : 0.07;
+                if (!p.Gift) { p.Vx *= 0.97; p.X += Math.Sin(_t * 3 + p.Y) * 0.2; p.Vy = Math.Min(p.Vy, 1.2); }
+                p.X += p.Vx; p.Y += p.Vy;
+                p.Rot.Angle += p.Spin;
+                if (p.Y >= h - p.Size - 2)
+                {
+                    p.Y = h - p.Size - 2;
+                    if (p.Gift && p.Vy > 1.5) { p.Vy = -p.Vy * 0.35; p.Vx *= 0.6; p.Spin *= 0.5; } // bir kez sekip oturur
+                    else { p.Landed = true; p.Rot.Angle = Math.Round(p.Rot.Angle / 90) * 90; }
+                }
+            }
+            else
+            {
+                p.Fade -= p.Gift ? 0.012 : 0.03;                  // paketler biraz durup kaybolur, kar hemen erir
+                p.Element.Opacity = Math.Clamp(p.Fade * 1.5, 0, 1);
+                if (p.Fade <= 0) { p.Hide(); continue; }
+            }
+            Canvas.SetLeft(p.Element, p.X - p.Size / 2);
+            Canvas.SetTop(p.Element, p.Y);
+        }
     }
 
     // ================================================================ ağaç
@@ -395,7 +760,8 @@ public sealed class XmasDecor
     {
         bool small = h < 45;
         double s = small ? Math.Min(1, (h - 7) / TreeH) : 1.15;
-        _tree.RenderTransform = new ScaleTransform(s, s);
+        _treeRot.CenterX = TreeW / 2 * s; _treeRot.CenterY = TreeH * s; // gövdesinden sallanır (ölçekten sonra)
+        _tree.RenderTransform = new TransformGroup { Children = { new ScaleTransform(s, s), _treeRot } };
         double tw = TreeW * s, th = TreeH * s;
         double x, y;
         if (small)

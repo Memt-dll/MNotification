@@ -131,6 +131,11 @@ public sealed class AppSettings
     /// <summary>Müzik çalarken kompakt çentiğin ortası: "Clock" (saat), "Lyrics" (o an söylenen söz) ya da "Off" (boş).</summary>
     public string CenterWhilePlaying { get; set; } = CenterClock;
 
+    public const string PlayerModern = "Modern";
+    public const string PlayerRetro = "Retro";
+    /// <summary>Paneldeki müzik çaların görünümü: "Modern" (kapaklı) ya da "Retro" (eski Winamp tarzı LCD ekranlı).</summary>
+    public string PlayerStyle { get; set; } = PlayerModern;
+
     public bool WeatherEnabled { get; set; } = true;
     /// <summary>Gösterilen konum adı (ör. "Ankara, Türkiye" ya da "Konumum").</summary>
     public string WeatherCity { get; set; } = "";
@@ -206,6 +211,7 @@ public sealed class AppSettings
         if (Theme != ThemeLight && Theme != ThemeDark) Theme = ThemeSystem;
         if (Language != "tr" && Language != "en") Language = LangSystem;
         if (CenterWhilePlaying != CenterLyrics && CenterWhilePlaying != CenterOff) CenterWhilePlaying = CenterClock;
+        if (PlayerStyle != PlayerRetro) PlayerStyle = PlayerModern;
         TabOrder = (TabOrder ?? new()).Where(AllTabs.Contains).Distinct().ToList();
         // Yeni sürümle gelen sekmeler varsayılan yerlerine eklenir
         foreach (var (t, i) in AllTabs.Select((t, i) => (t, i)))
@@ -278,6 +284,7 @@ public sealed class AppSettings
         PetKind = d.PetKind;
         PetScale = d.PetScale;
         CenterWhilePlaying = d.CenterWhilePlaying;
+        PlayerStyle = d.PlayerStyle;
         WeatherEnabled = d.WeatherEnabled;
         Theme = d.Theme;
         TabOrder = d.TabOrder;

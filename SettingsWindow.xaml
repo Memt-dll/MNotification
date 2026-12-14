@@ -660,10 +660,34 @@
 
                                 <Border Style="{StaticResource Divider}"/>
 
+                                <Grid Margin="0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                        <TextBlock Text="Müzik çalar görünümü" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Modern: kapak resimli · Retro: eski Winamp tarzı yeşil LCD ekran ve spektrum"
+                                                   Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="{DynamicResource ControlBg}" CornerRadius="9"
+                                            BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" Padding="3"
+                                            VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton x:Name="PlayerModernBtn" Style="{StaticResource Segment}" GroupName="player"
+                                                         Tag="&#xEC4F;" Content="Modern" Checked="Player_Checked"/>
+                                            <RadioButton x:Name="PlayerRetroBtn" Style="{StaticResource Segment}" GroupName="player"
+                                                         Tag="&#xE7F4;" Content="Retro" Checked="Player_Checked"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <Border Style="{StaticResource Divider}"/>
+
                                 <CheckBox x:Name="XmasToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
                                     <StackPanel>
                                         <TextBlock Text="Yılbaşı süsleri" Style="{StaticResource RowTitle}"/>
-                                        <TextBlock Text="Çentiğin etrafında yanıp sönen ışıklar ve sağ üstte süslü bir çam ağacı"
+                                        <TextBlock Text="Işıklar, kar, tıklayınca hediye döken çam ağacı, arka planda Noel Baba kızağı ve karakterlere yılbaşı şapkası"
                                                    Style="{StaticResource RowDesc}"/>
                                     </StackPanel>
                                 </CheckBox>
@@ -1050,7 +1074,7 @@
                                 <CheckBox x:Name="DownloadToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
                                     <StackPanel>
                                         <TextBlock Text="İndirmeler" Style="{StaticResource RowTitle}"/>
-                                        <TextBlock Text="İndirilenler klasörüne dosya inince gösterir ve dosya rafına ekler"
+                                        <TextBlock Text="İndirilenler klasörüne ya da masaüstüne dosya inince gösterir ve dosya rafına ekler"
                                                    Style="{StaticResource RowDesc}"/>
                                     </StackPanel>
                                 </CheckBox>

@@ -28,6 +28,12 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _rehideTimer, _revealCheckTimer, _clockTimer;
     private readonly Storyboard? _eq;
     private bool _eqRunning;
+    // Retro çalar: spektrum animasyonu, kayan şarkı adı, kalan süre gösterimi
+    private Storyboard? _retroSpectrum;
+    private bool _retroSpectrumRunning;
+    private string _retroMarqueeText = "";
+    private bool _retroMarqueeRunning;
+    private bool _retroRemaining;
     private Mode _mode = Mode.Compact;
     private bool _hiddenForFullscreen;
     private IntPtr _hwnd;
@@ -78,7 +84,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         _pet = new PanelPet(PetLayer, TabPill, Island);
-        _xmas = new XmasDecor(XmasLayer, XmasWrapLayer, Island);
+        _xmas = new XmasDecor(XmasLayer, XmasWrapLayer, SantaLayer, Island);
         // Karakter panelin dışında bırakılırsa MouseLeave gelmeyebilir: kapanma denetimini elle başlat
         _pet.Released += () => { if (_mode == Mode.Expanded) _leaveTimer?.Start(); };
         ApplyPet();
@@ -107,14 +113,17 @@ public partial class MainWindow : Window
         };
         HookShelfDrop();
 
-        _hoverTimer = MakeTimer(140, () => { if (Island.IsMouseOver) SetMode(Mode.Expanded); });
+        // IsMouseOver eski kalabilir: imleç dışarıdayken açılırsa MouseLeave hiç gelmez ve panel açık kalır
+        _hoverTimer = MakeTimer(140, () => { if (CursorOverIsland()) SetMode(Mode.Expanded); });
         _leaveTimer = MakeTimer(350, () =>
         {
             // Not / hesap kutusuna yazarken fare dışarı çıksa da panel açık kalır (Esc ya da dışarı tıklama kapatır)
             // Karakter sürüklenirken bekle; bırakılınca yeniden bakılır
             if (_pet.Held) { _leaveTimer!.Start(); return; }
             // IsMouseOver, sürükleme (fare yakalama) pencerenin dışında bitince eski kalabilir: imlecin gerçek yerine bak
-            if (CursorOverIsland() || _seeking || IsTyping) return;
+            if (CursorOverIsland() || IsTyping) return;
+            // İlerleme çubuğu sürükleniyor: bırakılınca yeniden bak (vazgeçme)
+            if (_seeking) { _leaveTimer!.Start(); return; }
             if (_peekQueue.Count > 0) ShowPeekNow(_peekQueue.Dequeue());
             else SetMode(Mode.Compact);
         });
@@ -147,7 +156,7 @@ public partial class MainWindow : Window
         });
         _revealCheckTimer = MakeTimer(320, () =>
         {
-            if (Island.IsMouseOver) _hoverTimer.Start();
+            if (CursorOverIsland()) _hoverTimer.Start();
             else _rehideTimer.Start();
         });
         _trimTimer = MakeTimer(3000, () => { if (_mode == Mode.Compact) Native.TrimWorkingSet(); });
@@ -170,6 +179,7 @@ public partial class MainWindow : Window
         HotZone.MouseEnter += (_, _) => Reveal();
 
         HookSeekBar();
+        BuildRetroPlayer();
 
         SourceInitialized += (_, _) =>
         {
@@ -217,7 +227,7 @@ public partial class MainWindow : Window
             // Kullanıcı başka bir yere tıkladı: odağı geri vermeye çalışma, yalnızca çentiği eski hâline getir
             _prevForeground = IntPtr.Zero;
             Native.SetActivatable(_hwnd, false);
-            if (_mode == Mode.Expanded && !Island.IsMouseOver) SetMode(Mode.Compact);
+            if (_mode == Mode.Expanded && !CursorOverIsland()) SetMode(Mode.Compact);
         };
 
         Translate(this);
@@ -232,6 +242,7 @@ public partial class MainWindow : Window
         OnAppsChanged(null, EventArgs.Empty);
         ApplyFont();
         ApplyShape();
+        ApplyPlayerStyle();
         UpdateWeather();
         UpdateClock();
         UpdateMuteUi();
@@ -313,6 +324,7 @@ public partial class MainWindow : Window
     {
         _pet.Configure(_settings.PetKind, _settings.PetScale);
         _pet.Enabled = _settings.ShowPet;
+        _pet.Festive = _settings.ShowXmas; // yılbaşında karakterin başında Noel Baba şapkası
         bool xmasChanged = _xmas.Enabled != _settings.ShowXmas;
         _xmas.Island = IsIsland;
         _xmas.Enabled = _settings.ShowXmas;
@@ -348,6 +360,7 @@ public partial class MainWindow : Window
         ApplyLayout();
         ApplyFont();
         ApplyShape();
+        ApplyPlayerStyle();
         UpdateWeather();
         ApplyTabs();
         UpdateLaunch();
@@ -447,7 +460,7 @@ public partial class MainWindow : Window
         double s = Math.Clamp(_settings.Scale, AppSettings.MinScale, AppSettings.MaxScale);
         Root.LayoutTransform = Math.Abs(s - 1) < 0.001 ? Transform.Identity : new ScaleTransform(s, s);
         Width = BaseWidth * s;
-        Height = BaseHeight * s;
+        Height = (BaseHeight + (IsRetro ? RetroPlaylistExtra : 0)) * s; // retro modda çalma listesine yer
         PositionWindow();
     }
 
@@ -485,7 +498,7 @@ public partial class MainWindow : Window
         (double w, double h, double r, FrameworkElement view) = m switch
         {
             // Üstteki boşluk, sekme şeridinin üstünde gezinen karakterin yeri (boyuna göre)
-            Mode.Expanded => (ExpandedWidth, PetTopSpace() + ExpandedContentAndBottom, 30d, (FrameworkElement)ExpandedView),
+            Mode.Expanded => (ExpandedWidth, PetTopSpace() + ExpandedContentAndBottom + RetroExtraHeight(), 30d, (FrameworkElement)ExpandedView),
             Mode.Peek => (384d, PeekLevel.Visibility == Visibility.Visible ? 74d : 66d, 24d, (FrameworkElement)PeekView),
             _ => (CompactBaseWidth() + CompactExtraWidth() + (_settings.ShowXmas ? XmasDecor.CompactTreeSpace : 0),
                   32d, 16d, (FrameworkElement)CompactView)
@@ -674,6 +687,7 @@ public partial class MainWindow : Window
         CompactArtBrush.ImageSource = _media.Art;
         CompactArtGlyph.Visibility = Vis(_media.Art == null);
         MediaAppGlyph.Visibility = Vis(has);
+        UpdateRetroMedia();
 
         if (_mode == Mode.Compact) SetMode(Mode.Compact); // genişliği ayarla
         else { UpdateAmbient(); UpdateEqualizer(); UpdateProgress(); }
@@ -711,6 +725,7 @@ public partial class MainWindow : Window
         CompactRight.Visibility = Vis(!eq);
         CompactDot.Visibility = Vis(_host.Unread > 0);
         SyncLyricsTimer();
+        SyncRetroAnimations();
         if (run == _eqRunning || _eq == null) return;
         _eqRunning = run;
         if (run) _eq.Begin(this, true);
@@ -722,13 +737,15 @@ public partial class MainWindow : Window
         if (_closed || _seeking || _mode != Mode.Expanded) return;
         var p = _media.HasMedia ? _media.GetProgress() : null;
         ProgressRow.Visibility = Vis(p != null);
-        if (p == null) return;
+        if (p == null) { ShowRetroPosition(null, null); return; }
         var (pos, dur) = p.Value;
 
         // Sarmadan hemen sonra kaynak uygulama yeni konumu bildirene kadar çubuk geri zıplamasın
         if (DateTime.Now < _pendingSeekUntil)
             pos = _pendingSeek + (_media.IsPlaying ? DateTime.Now - (_pendingSeekUntil - TimeSpan.FromSeconds(1.5)) : TimeSpan.Zero);
 
+        _media.NoteDuration(dur);
+        if (IsRetro) UpdateRetroListInfo();
         ShowPosition(pos, dur);
     }
 
@@ -742,6 +759,7 @@ public partial class MainWindow : Window
         double fill = w > 0 && dur.TotalSeconds > 0 ? w * pos.TotalSeconds / dur.TotalSeconds : 0;
         ProgressFill.Width = Math.Max(4, fill);
         SeekKnob.Margin = new Thickness(Math.Clamp(fill - 6, 0, Math.Max(0, w - 12)), 0, 0, 0);
+        ShowRetroPosition(pos, dur);
     }
 
     private static string Fmt(TimeSpan t) => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
@@ -804,9 +822,11 @@ public partial class MainWindow : Window
         SeekKnob.Visibility = Vis(show);
     }
 
-    private TimeSpan PreviewSeek(double x)
+    private TimeSpan PreviewSeek(double x) => PreviewSeek(x, ProgressTrack);
+
+    private TimeSpan PreviewSeek(double x, FrameworkElement track)
     {
-        double w = Math.Max(1, ProgressTrack.ActualWidth);
+        double w = Math.Max(1, track.ActualWidth);
         double frac = Math.Clamp(x / w, 0, 1);
         var pos = TimeSpan.FromSeconds(_seekDuration.TotalSeconds * frac);
         ShowPosition(pos, _seekDuration);
@@ -818,6 +838,236 @@ public partial class MainWindow : Window
         _pendingSeek = target < TimeSpan.Zero ? TimeSpan.Zero : target;
         _pendingSeekUntil = DateTime.Now + TimeSpan.FromSeconds(1.5);
         await _media.SeekAsync(_pendingSeek);
+    }
+
+    // ---------------------------------------------------------------- retro çalar
+
+    private const int RetroBarCount = 19;
+
+    /// <summary>Spektrum çubuklarını ve animasyonunu kurar, retro konum çubuğunu bağlar.</summary>
+    private void BuildRetroPlayer()
+    {
+        // Alttan yeşil → sarı → kırmızı, eski çalarlardaki gibi
+        var fill = new LinearGradientBrush { StartPoint = new Point(0, 1), EndPoint = new Point(0, 0) };
+        fill.GradientStops.Add(new GradientStop(Color.FromRgb(0x1E, 0xC8, 0x1E), 0));
+        fill.GradientStops.Add(new GradientStop(Color.FromRgb(0x9C, 0xE8, 0x1E), 0.5));
+        fill.GradientStops.Add(new GradientStop(Color.FromRgb(0xF0, 0xD0, 0x20), 0.75));
+        fill.GradientStops.Add(new GradientStop(Color.FromRgb(0xF0, 0x40, 0x20), 1));
+        fill.Freeze();
+
+        var sb = new Storyboard { RepeatBehavior = RepeatBehavior.Forever };
+        Timeline.SetDesiredFrameRate(sb, 24);
+        var rnd = new Random(7);
+        for (int i = 0; i < RetroBarCount; i++)
+        {
+            var bar = new System.Windows.Shapes.Rectangle
+            {
+                Width = 5, Height = 22, Margin = new Thickness(0, 0, 1.5, 0), Fill = fill,
+                VerticalAlignment = VerticalAlignment.Bottom, RenderTransformOrigin = new Point(0.5, 1),
+                RenderTransform = new ScaleTransform(1, 0.08),
+            };
+            RetroSpectrum.Children.Add(bar);
+
+            // Bas tarafı (soldaki çubuklar) daha yüksek zıplar
+            double top = 0.55 + 0.45 * (1 - (double)i / RetroBarCount) * rnd.NextDouble() + 0.15 * rnd.NextDouble();
+            var anim = new DoubleAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };
+            double t = 0;
+            for (int k = 0; k < 6; k++)
+            {
+                t += 0.12 + rnd.NextDouble() * 0.22;
+                double v = k % 2 == 0 ? Math.Min(1, top * (0.6 + rnd.NextDouble() * 0.4)) : 0.08 + rnd.NextDouble() * 0.3;
+                anim.KeyFrames.Add(new LinearDoubleKeyFrame(v, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(t))));
+            }
+            t += 0.15;
+            anim.KeyFrames.Add(new LinearDoubleKeyFrame(0.08, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(t))));
+            Storyboard.SetTarget(anim, bar);
+            Storyboard.SetTargetProperty(anim, new PropertyPath("RenderTransform.ScaleY"));
+            sb.Children.Add(anim);
+        }
+        _retroSpectrum = sb;
+
+        RetroList.ItemsSource = _media.Recent;
+        _media.Recent.CollectionChanged += (_, _) => UpdateRetroListInfo();
+        UpdateRetroListInfo();
+
+        RetroMarqueeBox.SizeChanged += (_, _) => RestartRetroMarquee();
+        RetroTime.MouseLeftButtonUp += (_, _) => { _retroRemaining = !_retroRemaining; UpdateProgress(); };
+
+        RetroSeek.MouseLeftButtonDown += (_, e) =>
+        {
+            var p = _media.CanSeek ? _media.GetProgress() : null;
+            if (p == null) return;
+            _seekDuration = p.Value.Duration;
+            _seeking = true;
+            RetroSeek.CaptureMouse();
+            PreviewSeek(e.GetPosition(RetroSeek).X, RetroSeek);
+            e.Handled = true;
+        };
+        RetroSeek.MouseMove += (_, e) =>
+        {
+            if (_seeking) PreviewSeek(e.GetPosition(RetroSeek).X, RetroSeek);
+        };
+        RetroSeek.MouseLeftButtonUp += async (_, e) =>
+        {
+            if (!_seeking) return;
+            var target = PreviewSeek(e.GetPosition(RetroSeek).X, RetroSeek);
+            _seeking = false;
+            RetroSeek.ReleaseMouseCapture();
+            await SeekTo(target);
+        };
+        RetroSeek.LostMouseCapture += (_, _) => _seeking = false;
+        RetroSeek.SizeChanged += (_, _) => UpdateProgress();
+        RetroSeek.MouseWheel += async (_, e) =>
+        {
+            var p = _media.CanSeek ? _media.GetProgress() : null;
+            if (p == null) return;
+            var target = p.Value.Position + TimeSpan.FromSeconds(e.Delta > 0 ? 10 : -10);
+            e.Handled = true;
+            ShowPosition(target, p.Value.Duration);
+            await SeekTo(target);
+        };
+    }
+
+    private bool IsRetro => _settings.PlayerStyle == AppSettings.PlayerRetro;
+
+    private void ApplyPlayerStyle()
+    {
+        ModernPlayer.Visibility = Vis(!IsRetro);
+        RetroArea.Visibility = Vis(IsRetro);
+        ResizeForRetroList();
+        UpdateRetroMedia();
+        SyncRetroAnimations();
+    }
+
+    private void UpdateRetroMedia()
+    {
+        bool has = _media.HasMedia;
+        RetroState.Text = !has ? "\uE71A" : _media.IsPlaying ? "\uE768" : "\uE769"; // durdu · çalıyor · duraklatıldı
+        RetroPrevBtn.IsEnabled = RetroPlayBtn.IsEnabled = RetroPauseBtn.IsEnabled =
+            RetroStopBtn.IsEnabled = RetroNextBtn.IsEnabled = has;
+        RetroApp.Text = has && _media.AppName.Length > 0 ? _media.AppName.ToUpperInvariant() : "---";
+        var lit = (Brush)Resources["RetroLcd"];
+        var dim = (Brush)Resources["RetroLcdDim"];
+        RetroStereo.Foreground = has ? lit : dim;
+        RetroSeek.Cursor = _media.CanSeek ? Cursors.Hand : null;
+
+        string text = !has ? L("Şu anda çalan bir şey yok")
+            : _media.Artist.Length > 0 ? $"{_media.Artist} - {_media.Title}" : _media.Title;
+        if (text != _retroMarqueeText)
+        {
+            _retroMarqueeText = text;
+            _retroMarqueeRunning = false;
+            RestartRetroMarquee();
+        }
+        if (_mode == Mode.Expanded) UpdateProgress();
+    }
+
+    private void ShowRetroPosition(TimeSpan? pos, TimeSpan? dur)
+    {
+        if (pos is not { } p || dur is not { } d)
+        {
+            RetroTime.Text = _media.HasMedia ? "00:00" : "--:--";
+            RetroDur.Text = "";
+            RetroLength.Text = "-:--";
+            RetroSeekFill.Width = 0;
+            RetroSeekKnob.Margin = new Thickness(0);
+            return;
+        }
+        var shown = _retroRemaining ? d - p : p;
+        string t = shown.TotalHours >= 1 ? shown.ToString(@"h\:mm\:ss") : shown.ToString(@"mm\:ss");
+        RetroTime.Text = _retroRemaining ? "-" + t : t;
+        RetroDur.Text = Fmt(d);
+        RetroLength.Text = Fmt(d);
+        double w = RetroSeek.ActualWidth;
+        double frac = d.TotalSeconds > 0 ? Math.Clamp(p.TotalSeconds / d.TotalSeconds, 0, 1) : 0;
+        double knob = RetroSeekKnob.Width;
+        double x = Math.Max(0, (w - knob) * frac);
+        RetroSeekKnob.Margin = new Thickness(x, 0, 0, 0);
+        RetroSeekFill.Width = Math.Max(0, x + knob / 2 - 1);
+    }
+
+    /// <summary>Spektrum ve kayan yazı yalnızca retro çalar ekranda görünürken çalışır (CPU tasarrufu).</summary>
+    private void SyncRetroAnimations()
+    {
+        if (_retroSpectrum == null || RetroPlayer == null) return;
+        bool visible = _mode == Mode.Expanded && !_closed && IsRetro && TabMedia.IsChecked == true;
+        bool spectrum = visible && _media.HasMedia && _media.IsPlaying;
+        if (spectrum != _retroSpectrumRunning)
+        {
+            _retroSpectrumRunning = spectrum;
+            if (spectrum) _retroSpectrum.Begin(this, true);
+            else _retroSpectrum.Stop(this);
+        }
+        if (visible != _retroMarqueeRunning)
+        {
+            _retroMarqueeRunning = visible;
+            RestartRetroMarquee();
+        }
+    }
+
+    /// <summary>Şarkı adı kutuya sığmıyorsa sürekli sola kayar ("***" ile ayrılmış kesintisiz döngü).</summary>
+    private void RestartRetroMarquee()
+    {
+        RetroMarquee.BeginAnimation(Canvas.LeftProperty, null);
+        Canvas.SetLeft(RetroMarquee, 0);
+        string s = _retroMarqueeText;
+        RetroMarquee.Text = s;
+        double box = RetroMarqueeBox.ActualWidth;
+        if (box <= 0) return;
+        RetroMarquee.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        if (RetroMarquee.DesiredSize.Width <= box) return;
+
+        string unit = s + "  ***  ";
+        RetroMarquee.Text = unit;
+        RetroMarquee.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double span = RetroMarquee.DesiredSize.Width;
+        RetroMarquee.Text = unit + s;
+        if (!_retroMarqueeRunning) return; // görünmüyor: başı sabit dursun
+        var anim = new DoubleAnimation(0, -span, TimeSpan.FromSeconds(span / 32))
+        {
+            RepeatBehavior = RepeatBehavior.Forever,
+            BeginTime = TimeSpan.FromSeconds(1),
+        };
+        Timeline.SetDesiredFrameRate(anim, 30);
+        RetroMarquee.BeginAnimation(Canvas.LeftProperty, anim);
+    }
+
+    private async void RetroPlay_Click(object sender, RoutedEventArgs e) => await _media.PlayAsync();
+    private async void RetroPause_Click(object sender, RoutedEventArgs e) => await _media.PauseAsync();
+    private async void RetroStop_Click(object sender, RoutedEventArgs e) => await _media.StopAsync();
+
+    // ---------------------------------------------------------------- retro çalma listesi (son çalınanlar)
+
+    /// <summary>Liste penceresi (118) + üst boşluk (6) − müzik alanında çaların altında zaten kalan boşluk (166 − 149).</summary>
+    private const double RetroPlaylistExtra = 108;
+    private double _appliedRetroExtra;
+
+    /// <summary>Retro çalar Müzik sekmesinde görünürken panel liste kadar uzar.</summary>
+    private double RetroExtraHeight() => IsRetro && TabMedia.IsChecked == true ? RetroPlaylistExtra : 0;
+
+    private void ResizeForRetroList()
+    {
+        if (RetroArea == null) return;
+        double extra = RetroExtraHeight();
+        if (Math.Abs(extra - _appliedRetroExtra) < 0.1) return;
+        _appliedRetroExtra = extra;
+        if (_mode == Mode.Expanded && IsLoaded) SetMode(Mode.Expanded);
+    }
+
+    private void UpdateRetroListInfo()
+    {
+        if (RetroList == null) return;
+        var list = _media.Recent;
+        RetroListEmpty.Visibility = Vis(list.Count == 0);
+        var total = TimeSpan.FromSeconds(list.Sum(t => t.Duration?.TotalSeconds ?? 0));
+        string time = total.TotalHours >= 1 ? total.ToString(@"h\:mm\:ss") : total.ToString(@"m\:ss");
+        RetroListInfo.Text = L("{0} şarkı · {1}", list.Count, time);
+    }
+
+    private void RetroClearList_Click(object sender, RoutedEventArgs e)
+    {
+        _media.ClearRecent();
+        RetroListScroll.ScrollToTop();
     }
 
     // ---------------------------------------------------------------- hava durumu
@@ -915,6 +1165,7 @@ public partial class MainWindow : Window
             // Sekme açılınca kontrol edilir (bir kayıt defteri okuması): kullanıcı Teams ayarını değiştirince ipucu kaybolur
             TeamsHint.Visibility = Vis(_host.NotificationAccess && NotificationService.TeamsUsesBuiltInNotifications());
         }
+        ResizeForRetroList();
         SyncLiveTabs();
     }
 
@@ -957,6 +1208,7 @@ public partial class MainWindow : Window
     {
         if (TabSystem == null) return;
         bool open = _mode == Mode.Expanded && !_closed;
+        SyncRetroAnimations();
         bool stats = open && TabSystem.IsChecked == true;
         if (stats != _statsOn)
         {
@@ -1456,7 +1708,9 @@ public partial class MainWindow : Window
     private IntPtr _prevForeground;
 
     /// <summary>Not ya da hesap kutusunda yazı yazılıyor mu (pencere geçici olarak odakta).</summary>
-    private bool IsTyping => IsActive && IsKeyboardFocusWithin;
+    // Yalnızca odak gerçekten bir yazı kutusundaysa: pencere etkinken odak bir düğmeye geçerse
+    // (ör. not yazdıktan sonra bir düğmeye tıklanınca) panel fare çıksa da açık kalıyordu.
+    private bool IsTyping => IsActive && Keyboard.FocusedElement is TextBox tb && IsAncestorOf(tb);
 
     private void HookTyping(TextBox box)
     {

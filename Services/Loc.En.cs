@@ -253,6 +253,19 @@ public static partial class Loc
         ["Sözler: o an söylenen satır (bulunamazsa şarkı adı)"] = "Lyrics: the line being sung (song title if none found)",
         ["Saat"] = "Clock",
         ["Sözler"] = "Lyrics",
+        ["Müzik çalar görünümü"] = "Music player style",
+        ["Modern: kapak resimli · Retro: eski Winamp tarzı yeşil LCD ekran ve spektrum"] =
+            "Modern: with album art · Retro: classic Winamp-style green LCD and spectrum",
+        ["Oynat"] = "Play",
+        ["Şarkının uzunluğu"] = "Track length",
+        ["Ağacı salla"] = "Shake the tree",
+        ["Duraklat"] = "Pause",
+        ["Tıkla: geçen / kalan süre"] = "Click: elapsed / remaining time",
+        ["SON ÇALINANLAR"] = "RECENTLY PLAYED",
+        ["Henüz çalınan şarkı yok"] = "Nothing played yet",
+        ["TEMİZLE"] = "CLEAR",
+        ["Listeyi temizle"] = "Clear the list",
+        ["{0} şarkı · {1}"] = "{0} tracks · {1}",
         ["Gösterileceği ekran"] = "Display",
         ["Birden fazla ekran varsa"] = "If you have more than one display",
         ["Ana ekran"] = "Main display",
@@ -279,7 +292,7 @@ public static partial class Loc
         ["Panel karakteri"] = "Panel character",
         ["Yılbaşı"] = "Christmas",
         ["Yılbaşı süsleri"] = "Christmas decorations",
-        ["Çentiğin etrafında yanıp sönen ışıklar ve sağ üstte süslü bir çam ağacı"] = "Twinkling lights around the notch and a decorated tree in the top-right corner",
+        ["Işıklar, kar, tıklayınca hediye döken çam ağacı, arka planda Noel Baba kızağı ve karakterlere yılbaşı şapkası"] = "Lights, snow, a tree that drops presents when clicked, Santa's sleigh in the background and Santa hats on the characters",
         ["Çentiğin etrafındaki yılbaşı ışıklarını ve ağacı göster / gizle"] = "Show / hide the Christmas lights and tree around the notch",
         ["Karakter"] = "Character",
         ["Her birinin yerine dönüşü farklıdır"] = "Each one returns home in its own way",
@@ -317,8 +330,8 @@ public static partial class Loc
         ["USB bellek ya da harici disk takılınca / çıkarılınca uyarır, tıklayınca açar"] =
             "Alerts when a USB stick or external disk is plugged in / removed; click to open it",
         ["İndirmeler"] = "Downloads",
-        ["İndirilenler klasörüne dosya inince gösterir ve dosya rafına ekler"] =
-            "Shows new files in your Downloads folder and adds them to the file shelf",
+        ["İndirilenler klasörüne ya da masaüstüne dosya inince gösterir ve dosya rafına ekler"] =
+            "Shows new downloads in your Downloads folder or on the desktop and adds them to the file shelf",
         ["Şarj aleti takılınca / çıkarılınca ve pil %20 ile %10'a düşünce uyarır"] =
             "Alerts when the charger is plugged in or out, and at 20% and 10% battery",
         ["Mikrofon ve kamera"] = "Microphone and camera",

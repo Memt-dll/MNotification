@@ -83,7 +83,7 @@ public sealed class UsbService
 }
 
 /// <summary>
-/// İndirilenler klasörüne yeni bir dosya inince haber verir. Tek bir FileSystemWatcher kullanır
+/// İndirilenler klasörüne ya da masaüstüne yeni bir dosya inince haber verir. Klasör başına bir FileSystemWatcher kullanır
 /// (yalnızca dosya adı değişikliklerini, alt klasörsüz); kapalıyken hiç oluşturulmaz.
 /// </summary>
 public sealed class DownloadService : IDisposable
@@ -96,7 +96,8 @@ public sealed class DownloadService : IDisposable
 
     private readonly Dispatcher _ui;
     private readonly Dictionary<string, DateTime> _recent = new(StringComparer.OrdinalIgnoreCase);
-    private FileSystemWatcher? _watcher;
+    private readonly List<FileSystemWatcher> _watchers = new();
+    private bool _enabled;
 
     /// <summary>Tamamlanan indirmenin tam yolu (UI thread'inde).</summary>
     public event Action<string>? Completed;
@@ -105,40 +106,55 @@ public sealed class DownloadService : IDisposable
 
     public void SetEnabled(bool on)
     {
-        if (on == (_watcher != null)) return;
+        if (on == _enabled) return;
+        _enabled = on;
         if (!on)
         {
-            _watcher!.Dispose();
-            _watcher = null;
+            foreach (var w in _watchers) w.Dispose();
+            _watchers.Clear();
             _recent.Clear();
             return;
         }
-        string? dir = DownloadsFolder();
-        if (dir == null || !Directory.Exists(dir)) return;
+        string? downloads = DownloadsFolder();
+        Watch(downloads, renamesOnly: false);
+
+        // Masaüstü: tarayıcıda "masaüstüne kaydet" seçilen indirmeler. Masaüstüne başka şeyler de sık kaydedildiği için
+        // (kısayol, belge, kurulumun oluşturduğu simge) yalnızca geçici indirme dosyasının asıl dosyaya dönüşmesi sayılır.
+        string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        if (!string.Equals(Path.TrimEndingDirectorySeparator(desktop), Path.TrimEndingDirectorySeparator(downloads ?? ""),
+                StringComparison.OrdinalIgnoreCase))
+            Watch(desktop, renamesOnly: true);
+    }
+
+    private void Watch(string? dir, bool renamesOnly)
+    {
+        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return;
+        FileSystemWatcher? watcher = null;
         try
         {
-            _watcher = new FileSystemWatcher(dir)
+            watcher = new FileSystemWatcher(dir)
             {
                 NotifyFilter = NotifyFilters.FileName,
                 IncludeSubdirectories = false
             };
-            // Chrome / Edge: "x.crdownload" → "x" olarak yeniden adlandırır
-            _watcher.Renamed += (_, e) =>
+            // Chrome / Edge: "x.crdownload" → "x", Firefox: "x.part" → "x" olarak yeniden adlandırır
+            watcher.Renamed += (_, e) =>
             {
                 if (IsTemp(e.OldFullPath) && !IsTemp(e.FullPath)) _ui.InvokeAsync(() => Report(e.FullPath));
             };
             // Diğerleri doğrudan oluşturur (Firefox önce boş bir dosya açar: dolunca bildirilir)
-            _watcher.Created += (_, e) =>
-            {
-                if (!IsTemp(e.FullPath)) _ui.InvokeAsync(() => ReportLater(e.FullPath));
-            };
-            _watcher.EnableRaisingEvents = true;
+            if (!renamesOnly)
+                watcher.Created += (_, e) =>
+                {
+                    if (!IsTemp(e.FullPath)) _ui.InvokeAsync(() => ReportLater(e.FullPath));
+                };
+            watcher.EnableRaisingEvents = true;
+            _watchers.Add(watcher);
         }
         catch (Exception ex)
         {
             App.LogError(ex);
-            _watcher?.Dispose();
-            _watcher = null;
+            watcher?.Dispose();
         }
     }
 
@@ -167,7 +183,7 @@ public sealed class DownloadService : IDisposable
 
     private void Report(string path)
     {
-        if (_watcher == null || !File.Exists(path)) return;
+        if (!_enabled || !File.Exists(path)) return;
         var now = DateTime.UtcNow;
         // Aynı dosya için gelen ikinci olayı (ör. Firefox'un boş dosyası + yeniden adlandırma) yut
         foreach (var old in _recent.Where(kv => now - kv.Value > TimeSpan.FromSeconds(30)).Select(kv => kv.Key).ToList())
