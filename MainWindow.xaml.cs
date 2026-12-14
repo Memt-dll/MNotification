@@ -40,6 +40,10 @@ public partial class MainWindow : Window
 
     // İleri / geri sarma
     private bool _seeking;
+    // Açık panelde imlecin gerçek yerini yoklayan yedek kapanma denetimi
+    private DispatcherTimer _outsideTimer = null!;
+    private bool _cursorWasInside;
+    private int _outsideMisses;
     private TimeSpan _seekDuration;
     private TimeSpan _pendingSeek;
     private DateTime _pendingSeekUntil;
@@ -61,6 +65,7 @@ public partial class MainWindow : Window
     private Point _dragStart;
     private bool _draggingOut;
     private readonly PanelPet _pet;
+    private readonly XmasDecor _xmas;
 
     public MainWindow(AppHost host, MonitorInfo monitor)
     {
@@ -73,6 +78,9 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         _pet = new PanelPet(PetLayer, TabPill, Island);
+        _xmas = new XmasDecor(XmasLayer, XmasWrapLayer, Island);
+        // Karakter panelin dışında bırakılırsa MouseLeave gelmeyebilir: kapanma denetimini elle başlat
+        _pet.Released += () => { if (_mode == Mode.Expanded) _leaveTimer?.Start(); };
         ApplyPet();
 
         BtList.ItemsSource = host.Bluetooth.Devices;
@@ -103,10 +111,28 @@ public partial class MainWindow : Window
         _leaveTimer = MakeTimer(350, () =>
         {
             // Not / hesap kutusuna yazarken fare dışarı çıksa da panel açık kalır (Esc ya da dışarı tıklama kapatır)
-            if (Island.IsMouseOver || _seeking || IsTyping) return;
+            // Karakter sürüklenirken bekle; bırakılınca yeniden bakılır
+            if (_pet.Held) { _leaveTimer!.Start(); return; }
+            // IsMouseOver, sürükleme (fare yakalama) pencerenin dışında bitince eski kalabilir: imlecin gerçek yerine bak
+            if (CursorOverIsland() || _seeking || IsTyping) return;
             if (_peekQueue.Count > 0) ShowPeekNow(_peekQueue.Dequeue());
             else SetMode(Mode.Compact);
         });
+        // Karakterle oynarken fare yakalanıp bırakılınca WPF'nin IsMouseOver'ı eski kalabiliyor ve MouseLeave
+        // hiç gelmiyor; panel açık kalıyordu. İmleç panele bir kez girdiyse ve artık dışındaysa kapat.
+        // (Kısayolla açılan panelde imleç hiç girmediğinden bu denetim onu kapatmaz.)
+        _outsideTimer = MakeTimer(400, () =>
+        {
+            if (_mode != Mode.Expanded) { _outsideTimer.Stop(); return; }
+            bool busy = _pet.Held || _seeking || IsTyping || _draggingOut || Mouse.LeftButton == MouseButtonState.Pressed;
+            if (CursorOverIsland()) { _cursorWasInside = true; _outsideMisses = 0; return; }
+            if (busy || !_cursorWasInside) { _outsideMisses = 0; return; }
+            if (++_outsideMisses < 2) return;
+            _outsideMisses = 0;
+            _leaveTimer.Stop();
+            if (_peekQueue.Count > 0) ShowPeekNow(_peekQueue.Dequeue());
+            else SetMode(Mode.Compact);
+        }, repeat: true);
         _peekTimer = MakeTimer(3500, () =>
         {
             if (_mode != Mode.Peek) return;
@@ -242,7 +268,7 @@ public partial class MainWindow : Window
         _host.Prayer.Changed -= UpdateDailyUi;
         _host.Currency.Changed -= OnCurrencyChanged;
         _host.PrayerTick -= UpdatePrayerCompact;
-        foreach (var t in new[] { _hoverTimer, _leaveTimer, _peekTimer, _trimTimer, _fullscreenTimer, _progressTimer, _rehideTimer, _revealCheckTimer, _clockTimer, _lyricsTimer, _controlTimer })
+        foreach (var t in new[] { _hoverTimer, _leaveTimer, _peekTimer, _trimTimer, _fullscreenTimer, _progressTimer, _outsideTimer, _rehideTimer, _revealCheckTimer, _clockTimer, _lyricsTimer, _controlTimer })
             t.Stop();
         if (_statsOn) { _statsOn = false; _host.Stats.Release(); }
         _eq?.Stop(this);
@@ -279,19 +305,27 @@ public partial class MainWindow : Window
     private const double ExpandedContentAndBottom = 223;
 
     /// <summary>Sekme şeridinin üstündeki boşluk: karakter açıksa onun boyu kadar, kapalıysa 10.</summary>
-    private double PetTopSpace() => _settings.ShowPet
-        ? Math.Max(10, Math.Ceiling(PanelPet.SpaceAbove(_settings.PetScale) + 1))
-        : 10;
+    private double PetTopSpace() => Math.Max(
+        _settings.ShowPet ? Math.Ceiling(PanelPet.SpaceAbove(_settings.PetScale) + 1) : 10,
+        _settings.ShowXmas ? 34 : 10); // yılbaşı ağacı sağ üstte sekmelerin üstüne binmesin
 
     private void ApplyPet()
     {
         _pet.Configure(_settings.PetKind, _settings.PetScale);
         _pet.Enabled = _settings.ShowPet;
+        bool xmasChanged = _xmas.Enabled != _settings.ShowXmas;
+        _xmas.Island = IsIsland;
+        _xmas.Enabled = _settings.ShowXmas;
+        _xmas.ShowTree = _mode != Mode.Peek;
+        if (xmasChanged && _mode == Mode.Compact && IsLoaded) SetMode(Mode.Compact); // ağaç için genişlik
         double top = PetTopSpace();
         bool resized = Math.Abs(ExpandedView.Margin.Top - top) > 0.1;
         ExpandedView.Margin = new Thickness(16, top, 16, 11);
+        CompactView.Margin = new Thickness(10, 0, 12 + (_settings.ShowXmas ? XmasDecor.CompactTreeSpace : 0), 0);
         SetTile(PetTile, _settings.ShowPet);
         PetTileState.Text = OnOff(_settings.ShowPet);
+        SetTile(XmasTile, _settings.ShowXmas);
+        XmasTileState.Text = OnOff(_settings.ShowXmas);
         if (resized && _mode == Mode.Expanded && IsLoaded) SetMode(Mode.Expanded);
     }
 
@@ -299,6 +333,12 @@ public partial class MainWindow : Window
     {
         _settings.ShowPet = !_settings.ShowPet;
         _settings.Save(); // ayarlar penceresi ve diğer ekranlar da güncellensin
+    }
+
+    private void XmasTile_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.ShowXmas = !_settings.ShowXmas;
+        _settings.Save();
     }
 
     private void OnSettingsChanged()
@@ -447,7 +487,8 @@ public partial class MainWindow : Window
             // Üstteki boşluk, sekme şeridinin üstünde gezinen karakterin yeri (boyuna göre)
             Mode.Expanded => (ExpandedWidth, PetTopSpace() + ExpandedContentAndBottom, 30d, (FrameworkElement)ExpandedView),
             Mode.Peek => (384d, PeekLevel.Visibility == Visibility.Visible ? 74d : 66d, 24d, (FrameworkElement)PeekView),
-            _ => (CompactBaseWidth() + CompactExtraWidth(), 32d, 16d, (FrameworkElement)CompactView)
+            _ => (CompactBaseWidth() + CompactExtraWidth() + (_settings.ShowXmas ? XmasDecor.CompactTreeSpace : 0),
+                  32d, 16d, (FrameworkElement)CompactView)
         };
         if (m == Mode.Compact)
         {
@@ -465,10 +506,12 @@ public partial class MainWindow : Window
             if (TabNotif.IsChecked == true) _host.MarkRead();
             UpdateProgress();
             _progressTimer.Start();
+            if (!_outsideTimer.IsEnabled) { _cursorWasInside = CursorOverIsland(); _outsideMisses = 0; _outsideTimer.Start(); }
         }
         else
         {
             _progressTimer.Stop();
+            _outsideTimer.Stop();
         }
 
         if (m != Mode.Peek) _peekClick = null;
@@ -476,6 +519,8 @@ public partial class MainWindow : Window
         if (m != Mode.Compact) Native.BringToTop(_hwnd);
         SyncLiveTabs();
         Island.CornerRadius = IsIsland ? new CornerRadius(r) : new CornerRadius(0, 0, r, r);
+        _xmas.Island = IsIsland;
+        _xmas.ShowTree = m != Mode.Peek;
         AnimateSize(w, h);
         ShowView(view);
         UpdateAmbient();
@@ -1643,6 +1688,22 @@ public partial class MainWindow : Window
     }
 
     // ---------------------------------------------------------------- yardımcılar
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out CursorPoint p);
+    private struct CursorPoint { public int X, Y; }
+
+    /// <summary>İmleç gerçekten çentiğin üstünde mi (WPF'nin IsMouseOver'ı fare yakalandıktan sonra eski kalabilir).</summary>
+    private bool CursorOverIsland()
+    {
+        try
+        {
+            if (!GetCursorPos(out var c)) return Island.IsMouseOver;
+            Point p = Island.PointFromScreen(new Point(c.X, c.Y));
+            return p.X >= 0 && p.Y >= 0 && p.X <= Island.ActualWidth && p.Y <= Island.ActualHeight;
+        }
+        catch (InvalidOperationException) { return Island.IsMouseOver; }
+    }
 
     private static DispatcherTimer MakeTimer(int ms, Action action, bool repeat = false)
     {

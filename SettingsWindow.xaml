@@ -660,6 +660,16 @@
 
                                 <Border Style="{StaticResource Divider}"/>
 
+                                <CheckBox x:Name="XmasToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
+                                    <StackPanel>
+                                        <TextBlock Text="Yılbaşı süsleri" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Çentiğin etrafında yanıp sönen ışıklar ve sağ üstte süslü bir çam ağacı"
+                                                   Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <Border Style="{StaticResource Divider}"/>
+
                                 <CheckBox x:Name="PetToggle" Style="{StaticResource Toggle}" Margin="0,12" Click="Toggle_Click">
                                     <StackPanel>
                                         <TextBlock Text="Panel karakteri" Style="{StaticResource RowTitle}"/>

@@ -112,6 +112,8 @@ public sealed class AppSettings
     public bool ShowClock { get; set; } = true;
     /// <summary>Açık panelde sekme şeridinin üstünde gezinen piksel Tazmanya canavarı.</summary>
     public bool ShowPet { get; set; } = true;
+    /// <summary>Çentiğin kenarında yılbaşı ışıkları ve sağ üstte süslü küçük bir çam ağacı.</summary>
+    public bool ShowXmas { get; set; } = true;
 
     public const string PetDevil = "devil", PetMouse = "mouse", PetCape = "cape", PetWeb = "web",
         PetChase = "chase", PetRabbit = "rabbit";
@@ -272,6 +274,7 @@ public sealed class AppSettings
         Shape = d.Shape;
         ShowClock = d.ShowClock;
         ShowPet = d.ShowPet;
+        ShowXmas = d.ShowXmas;
         PetKind = d.PetKind;
         PetScale = d.PetScale;
         CenterWhilePlaying = d.CenterWhilePlaying;

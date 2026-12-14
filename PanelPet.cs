@@ -759,9 +759,24 @@ public sealed class PanelPet
         HideEffects();
     }
 
+    /// <summary>Fareyle tutulup bırakıldığında (panel, fare dışarıdaysa kapanabilsin diye).</summary>
+    public event Action? Released;
+
+    /// <summary>Şu anda fareyle tutulup sürükleniyor mu.</summary>
+    public bool Held => _state == State.Held;
+
     private void StartReturn()
     {
         _state = State.Return;
+        Released?.Invoke();
+        // Bırakıldığı yerden uzakta, şeridin üstünde rastgele bir yere iner
+        if (TryBounds(out double minX, out double maxX, out _) && maxX > minX)
+        {
+            double span = maxX - minX, pick = minX + span * _rnd.NextDouble();
+            for (int i = 0; i < 4 && Math.Abs(pick - _homeX) < span * 0.2; i++)
+                pick = minX + span * _rnd.NextDouble();
+            _homeX = pick;
+        }
         _fromX = _x; _fromY = _y; _flight = 0; _spin = 0;
         _travelTicks = (int)Math.Clamp(24 + Math.Abs(_homeX - _x) / 4, 30, 70); // uzak yol daha uzun sürer
         _travelSign = Math.Abs(_homeX - _x) < 2 ? 0 : Math.Sign(_homeX - _x);

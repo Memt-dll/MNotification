@@ -692,17 +692,22 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </Button>
-                                <Button x:Name="PetTile" Style="{StaticResource ToggleTile}" Click="PetTile_Click"
-                                        ToolTip="Paneldeki karakteri göster / gizle">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE76E;" FontFamily="{StaticResource Icons}" FontSize="15"
-                                                   VerticalAlignment="Center" Margin="2,0,10,0"/>
+                                <UniformGrid Columns="2">
+                                    <Button x:Name="PetTile" Style="{StaticResource ToggleTile}" Click="PetTile_Click"
+                                            Margin="0,0,3,6" ToolTip="Paneldeki karakteri göster / gizle">
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock Text="Karakter" FontSize="12" FontWeight="SemiBold"/>
                                             <TextBlock x:Name="PetTileState" FontSize="10.5" Opacity="0.75"/>
                                         </StackPanel>
-                                    </StackPanel>
-                                </Button>
+                                    </Button>
+                                    <Button x:Name="XmasTile" Style="{StaticResource ToggleTile}" Click="XmasTile_Click"
+                                            Margin="3,0,0,6" ToolTip="Çentiğin etrafındaki yılbaşı ışıklarını ve ağacı göster / gizle">
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Yılbaşı" FontSize="12" FontWeight="SemiBold"/>
+                                            <TextBlock x:Name="XmasTileState" FontSize="10.5" Opacity="0.75"/>
+                                        </StackPanel>
+                                    </Button>
+                                </UniformGrid>
                                 <Button x:Name="AirplaneTile" Style="{StaticResource ToggleTile}" Click="AirplaneTile_Click">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE709;" FontFamily="{StaticResource Icons}" FontSize="15"
@@ -1459,7 +1464,13 @@
                     <!-- Sekme şeridinin üstünde gezinen piksel karakter (PanelPet.cs) -->
                     <Canvas x:Name="PetLayer" Grid.RowSpan="2"/>
                 </Grid>
+
+                <!-- Yılbaşı: kar ve sağ üstteki ağaç (XmasDecor.cs) -->
+                <Canvas x:Name="XmasLayer" IsHitTestVisible="False" Visibility="Collapsed"/>
             </Grid>
         </Border>
+
+        <!-- Yılbaşı: çentiğin kenarına dolanan ışık kablosu (kenarın dışına taşar, bu yüzden Island'ın dışında) -->
+        <Canvas x:Name="XmasWrapLayer" IsHitTestVisible="False" Visibility="Collapsed"/>
     </Grid>
 </Window>
