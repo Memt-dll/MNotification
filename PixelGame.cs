@@ -6,6 +6,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using MNotification.Services;
 using static MNotification.Services.Loc;
 
 namespace MNotification;
@@ -14,7 +15,8 @@ namespace MNotification;
 /// Oyun sekmesindeki küçük piksel platform oyunu: tilki kahraman, 3 bölüm. Ekran 240×80 piksellik bir
 /// bit eşleme olarak her karede yeniden çizilir ve 2 kat büyütülerek gösterilir. Yalnızca sekme açıkken
 /// çalışır (<see cref="Active"/>). Yılbaşı açıkken (<see cref="Snowy"/>) bölümler karlı olur.
-/// Klavye için çentik penceresinin odak alması gerekir: tıklanınca <see cref="FocusRequested"/> çağrılır.
+/// Çentik penceresi odak almadığından oyun sürerken tuşlar <see cref="GameKeyHook"/> ile yakalanır; başka bir
+/// pencere öne gelince oyun duraklar ve kanca kaldırılır.
 /// </summary>
 public sealed class PixelGame
 {
@@ -450,12 +452,17 @@ public sealed class PixelGame
     // Girdi
     private bool _left, _right, _run, _jumpHeld;
 
-    /// <summary>Oyun alanına tıklandı: klavye için pencerenin odak alması gerekir.</summary>
-    public event Action? FocusRequested;
+    /// <summary>Oyun sırasında Esc basıldı (panel kapatılır).</summary>
+    public event Action? EscapePressed;
+
+    private readonly GameKeyHook _hook;
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    private IntPtr _fg; // oyun başlarken öndeki pencere: değişirse kullanıcı başka yere geçmiştir
 
     /// <summary>Klavye odağını alacak öğe.</summary>
     public IInputElement Surface => _root;
-    public bool HasFocus => _root.IsKeyboardFocused;
+    /// <summary>Oyun sürüyor (ya da duraklatılmış değil): panel fare dışarı çıksa da açık kalsın.</summary>
+    public bool InPlay => _state is State.Playing or State.Dying or State.Clear;
 
     public PixelGame(Panel host)
     {
@@ -508,15 +515,7 @@ public sealed class PixelGame
         _root.MouseLeftButtonDown += (_, e) =>
         {
             e.Handled = true;
-            FocusRequested?.Invoke();
             Press();
-        };
-        _root.PreviewKeyDown += OnKeyDown;
-        _root.PreviewKeyUp += OnKeyUp;
-        _root.LostKeyboardFocus += (_, _) =>
-        {
-            ClearKeys();
-            if (_state == State.Playing) SetState(State.Paused);
         };
 
         var r = new Random(7);
@@ -528,9 +527,16 @@ public sealed class PixelGame
                 Phase = r.NextDouble() * 200, Big = r.Next(4) == 0,
             });
 
+        _hook = new GameKeyHook(OnKey);
         LoadLevel(0);
         SetState(State.Title);
         Draw();
+    }
+
+    /// <summary>Kanca yalnızca sekme açıkken ve oyun sürerken kurulu.</summary>
+    private void UpdateHook()
+    {
+        if (_active && InPlay) _hook.Start(); else _hook.Stop();
     }
 
     /// <summary>Sekme görünür ve panel açıkken true: yalnızca o sırada kare çizilir.</summary>
@@ -554,6 +560,7 @@ public sealed class PixelGame
                 ClearKeys();
                 if (_state == State.Playing) SetState(State.Paused);
             }
+            UpdateHook();
         }
     }
 
@@ -571,9 +578,40 @@ public sealed class PixelGame
 
     // ================================================================ girdi
 
-    private void OnKeyDown(object sender, KeyEventArgs e)
+    /// <summary>Pencere odağı kaybetti: tuşları bırak ve duraklat.</summary>
+    public void Pause()
+    {
+        ClearKeys();
+        if (_state == State.Playing) SetState(State.Paused);
+    }
+
+    /// <summary>Pencereden gelen tuş (pencere odaktaysa); oyunun kullandığı bir tuşsa işlenir (e.Handled).</summary>
+    public void HandleKey(KeyEventArgs e, bool down)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (OnKey(key, down, e.IsRepeat)) e.Handled = true;
+    }
+
+    /// <summary>Bir tuş basıldı / bırakıldı; oyun kullandıysa true.</summary>
+    private bool OnKey(Key key, bool down, bool repeat)
+    {
+        if (key == Key.Escape)
+        {
+            if (down && !repeat) EscapePressed?.Invoke();
+            return true;
+        }
+        if (!down)
+        {
+            switch (key)
+            {
+                case Key.Left or Key.A: _left = false; return true;
+                case Key.Right or Key.D: _right = false; return true;
+                case Key.LeftShift or Key.RightShift or Key.X: _run = false; return true;
+                case Key.Space or Key.Up or Key.W or Key.Z: _jumpHeld = false; return true;
+                case Key.Enter or Key.P or Key.Down or Key.S: return true;
+                default: return false;
+            }
+        }
         switch (key)
         {
             case Key.Left or Key.A: _left = true; break;
@@ -582,34 +620,20 @@ public sealed class PixelGame
             case Key.Space or Key.Up or Key.W or Key.Z:
                 if (_state == State.Playing)
                 {
-                    if (!e.IsRepeat) _jumpBuf = 7;
+                    if (!repeat) _jumpBuf = 7;
                     _jumpHeld = true;
                 }
-                else if (!e.IsRepeat) Press();
+                else if (!repeat) Press();
                 break;
             case Key.Enter or Key.P:
-                if (e.IsRepeat) break;
+                if (repeat) break;
                 if (_state == State.Playing) SetState(State.Paused);
                 else Press();
                 break;
             case Key.Down or Key.S: break;
-            default: return;
+            default: return false;
         }
-        e.Handled = true;
-    }
-
-    private void OnKeyUp(object sender, KeyEventArgs e)
-    {
-        var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        switch (key)
-        {
-            case Key.Left or Key.A: _left = false; break;
-            case Key.Right or Key.D: _right = false; break;
-            case Key.LeftShift or Key.RightShift or Key.X: _run = false; break;
-            case Key.Space or Key.Up or Key.W or Key.Z: _jumpHeld = false; break;
-            default: return;
-        }
-        e.Handled = true;
+        return true;
     }
 
     private void ClearKeys() => _left = _right = _run = _jumpHeld = false;
@@ -688,7 +712,9 @@ public sealed class PixelGame
 
     private void SetState(State s)
     {
+        if (s == State.Playing && !InPlay) _fg = GetForegroundWindow();
         _state = s;
+        UpdateHook();
         switch (s)
         {
             case State.Title:
@@ -762,6 +788,8 @@ public sealed class PixelGame
     private void Step()
     {
         _frame++;
+        // Kullanıcı başka bir pencereye geçti: tuşları ona geri ver
+        if (_frame % 15 == 0 && InPlay && GetForegroundWindow() != _fg) Pause();
         if (_bannerT > 0 && --_bannerT == 0
             && _state is State.Playing or State.Dying or State.Clear) _msgBox.Visibility = Visibility.Collapsed;
 

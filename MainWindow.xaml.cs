@@ -87,13 +87,13 @@ public partial class MainWindow : Window
         _pet = new PanelPet(PetLayer, TabPill, Island);
         _xmas = new XmasDecor(XmasLayer, XmasWrapLayer, SantaLayer, Island);
         _game = new PixelGame(GamePanel);
-        _game.FocusRequested += () => BeginTyping(_game.Surface);
-        GamePanel.PreviewKeyDown += (_, e) =>
+        _game.EscapePressed += () => SetMode(Mode.Compact);
+        // Oyun tuşları pencere düzeyinde yakalanır: etkinleşme sırasında odak oyun alanından kayabiliyor
+        PreviewKeyDown += (_, e) =>
         {
-            if (e.Key != Key.Escape) return;
-            e.Handled = true;
-            SetMode(Mode.Compact);
+            if (GameKeys) _game.HandleKey(e, true);
         };
+        PreviewKeyUp += (_, e) => { if (GameKeys) _game.HandleKey(e, false); };
         // Karakter panelin dışında bırakılırsa MouseLeave gelmeyebilir: kapanma denetimini elle başlat
         _pet.Released += () => { if (_mode == Mode.Expanded) _leaveTimer?.Start(); };
         ApplyPet();
@@ -235,6 +235,7 @@ public partial class MainWindow : Window
         {
             // Kullanıcı başka bir yere tıkladı: odağı geri vermeye çalışma, yalnızca çentiği eski hâline getir
             _prevForeground = IntPtr.Zero;
+            _game.Pause();
             Native.SetActivatable(_hwnd, false);
             if (_mode == Mode.Expanded && !CursorOverIsland()) SetMode(Mode.Compact);
         };
@@ -1170,7 +1171,7 @@ public partial class MainWindow : Window
         ToolsPanel.Visibility = Vis(TabTools.IsChecked == true);
         DailyPanel.Visibility = Vis(TabDaily.IsChecked == true);
         GamePanel.Visibility = Vis(TabGame.IsChecked == true);
-        if (TabTools.IsChecked != true && !(TabGame.IsChecked == true && _game.HasFocus)) EndTyping();
+        if (TabTools.IsChecked != true && TabGame.IsChecked != true) EndTyping();
         if (TabNotif.IsChecked == true)
         {
             _host.MarkRead();
@@ -1724,7 +1725,10 @@ public partial class MainWindow : Window
     // Yalnızca odak gerçekten bir yazı kutusundaysa: pencere etkinken odak bir düğmeye geçerse
     // (ör. not yazdıktan sonra bir düğmeye tıklanınca) panel fare çıksa da açık kalıyordu.
     // Oyun sekmesinde oynarken de (klavye oyunda) panel, fare dışarı çıksa da açık kalır.
-    private bool IsTyping => IsActive && (Keyboard.FocusedElement is TextBox tb && IsAncestorOf(tb) || _game.HasFocus);
+    private bool IsTyping => IsActive && Keyboard.FocusedElement is TextBox tb && IsAncestorOf(tb) || GameKeys && _game.InPlay;
+
+    /// <summary>Oyun sekmesi açık ve görünürken tuşlar oyuna gider (bir yazı kutusu odakta değilse).</summary>
+    private bool GameKeys => _game.Active && TabGame.IsChecked == true && Keyboard.FocusedElement is not TextBox;
 
     private void HookTyping(TextBox box)
     {
@@ -1745,6 +1749,7 @@ public partial class MainWindow : Window
         _prevForeground = fg != _hwnd ? fg : IntPtr.Zero;
         Native.SetActivatable(_hwnd, true);
         Activate();
+        if (!IsActive) Native.SetForegroundWindow(_hwnd);
         Dispatcher.BeginInvoke(() => { if (!_closed) Keyboard.Focus(box); }, DispatcherPriority.Input);
     }
 
