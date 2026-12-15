@@ -498,5 +498,23 @@ public static partial class Loc
         ["Renk seçici kısayolu"] = "Color picker shortcut",
         ["Ekranda bir yere tıklayınca o rengin kodu (#RRGGBB) panoya kopyalanır; sağ tık vazgeçer"] =
             "Click anywhere on screen to copy that color's code (#RRGGBB); right-click cancels",
+
+        // ---- Oyun
+        ["Oyun"] = "Game",
+        ["Tilki Koşusu"] = "Fox Run",
+        ["Başlamak için tıkla"] = "Click to start",
+        ["← → yürü · Boşluk zıpla · Shift koş · Esc kapat"] = "← → walk · Space jump · Shift run · Esc close",
+        ["Duraklatıldı"] = "Paused",
+        ["Devam etmek için tıkla"] = "Click to continue",
+        ["Oyun bitti"] = "Game over",
+        ["Puan: {0} · Yeniden başlamak için tıkla"] = "Score: {0} · Click to start again",
+        ["Tebrikler, 3 bölüm bitti!"] = "Well done, all 3 levels cleared!",
+        ["Puan: {0} · Yeniden oynamak için tıkla"] = "Score: {0} · Click to play again",
+        ["Bölüm {0}"] = "Level {0}",
+        ["Bölüm tamam!"] = "Level complete!",
+        ["Gram altın"] = "Gold (g)",
+        ["Gram gümüş"] = "Silver (g)",
+        ["Kurlar: Avrupa Merkez Bankası · Altın / gümüş: uluslararası ons fiyatından"] =
+            "Rates: European Central Bank · Gold / silver: from the international ounce price",
     };
 }

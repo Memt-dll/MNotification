@@ -72,6 +72,7 @@ public partial class MainWindow : Window
     private bool _draggingOut;
     private readonly PanelPet _pet;
     private readonly XmasDecor _xmas;
+    private readonly PixelGame _game;
 
     public MainWindow(AppHost host, MonitorInfo monitor)
     {
@@ -85,6 +86,14 @@ public partial class MainWindow : Window
 
         _pet = new PanelPet(PetLayer, TabPill, Island);
         _xmas = new XmasDecor(XmasLayer, XmasWrapLayer, SantaLayer, Island);
+        _game = new PixelGame(GamePanel);
+        _game.FocusRequested += () => BeginTyping(_game.Surface);
+        GamePanel.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            e.Handled = true;
+            SetMode(Mode.Compact);
+        };
         // Karakter panelin dışında bırakılırsa MouseLeave gelmeyebilir: kapanma denetimini elle başlat
         _pet.Released += () => { if (_mode == Mode.Expanded) _leaveTimer?.Start(); };
         ApplyPet();
@@ -257,6 +266,7 @@ public partial class MainWindow : Window
     private void Detach()
     {
         _closed = true;
+        _game.Active = false;
         _settings.Changed -= OnSettingsChanged;
         _media.Changed -= UpdateMedia;
         _media.TimelineChanged -= UpdateProgress;
@@ -325,6 +335,7 @@ public partial class MainWindow : Window
         _pet.Configure(_settings.PetKind, _settings.PetScale);
         _pet.Enabled = _settings.ShowPet;
         _pet.Festive = _settings.ShowXmas; // yılbaşında karakterin başında Noel Baba şapkası
+        _game.Snowy = _settings.ShowXmas;  // yılbaşında oyun karlı
         bool xmasChanged = _xmas.Enabled != _settings.ShowXmas;
         _xmas.Island = IsIsland;
         _xmas.Enabled = _settings.ShowXmas;
@@ -1158,7 +1169,8 @@ public partial class MainWindow : Window
         ControlPanel.Visibility = Vis(TabControl.IsChecked == true);
         ToolsPanel.Visibility = Vis(TabTools.IsChecked == true);
         DailyPanel.Visibility = Vis(TabDaily.IsChecked == true);
-        if (TabTools.IsChecked != true) EndTyping();
+        GamePanel.Visibility = Vis(TabGame.IsChecked == true);
+        if (TabTools.IsChecked != true && !(TabGame.IsChecked == true && _game.HasFocus)) EndTyping();
         if (TabNotif.IsChecked == true)
         {
             _host.MarkRead();
@@ -1208,6 +1220,7 @@ public partial class MainWindow : Window
     {
         if (TabSystem == null) return;
         bool open = _mode == Mode.Expanded && !_closed;
+        _game.Active = open && TabGame.IsChecked == true;
         SyncRetroAnimations();
         bool stats = open && TabSystem.IsChecked == true;
         if (stats != _statsOn)
@@ -1710,7 +1723,8 @@ public partial class MainWindow : Window
     /// <summary>Not ya da hesap kutusunda yazı yazılıyor mu (pencere geçici olarak odakta).</summary>
     // Yalnızca odak gerçekten bir yazı kutusundaysa: pencere etkinken odak bir düğmeye geçerse
     // (ör. not yazdıktan sonra bir düğmeye tıklanınca) panel fare çıksa da açık kalıyordu.
-    private bool IsTyping => IsActive && Keyboard.FocusedElement is TextBox tb && IsAncestorOf(tb);
+    // Oyun sekmesinde oynarken de (klavye oyunda) panel, fare dışarı çıksa da açık kalır.
+    private bool IsTyping => IsActive && (Keyboard.FocusedElement is TextBox tb && IsAncestorOf(tb) || _game.HasFocus);
 
     private void HookTyping(TextBox box)
     {
@@ -1724,9 +1738,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Çentik normalde odak almaz; kutuya tıklanınca klavye girişi alabilsin diye geçici olarak etkinleşir.</summary>
-    private void BeginTyping(TextBox box)
+    private void BeginTyping(IInputElement box)
     {
-        if (IsActive) return;
+        if (IsActive) { Keyboard.Focus(box); return; }
         var fg = Native.GetForegroundWindow();
         _prevForeground = fg != _hwnd ? fg : IntPtr.Zero;
         Native.SetActivatable(_hwnd, true);
@@ -1919,6 +1933,7 @@ public partial class MainWindow : Window
         CurrencyProblem.Visibility = Vis(rates.Count == 0);
         CurrencyProblem.Text = fx.Problem ?? L("Kurlar yükleniyor…");
         CurrencyDate.Text = fx.Date is { } d ? "ECB · " + d.ToString("d MMM", UiCulture) : "";
+        CurrencyDate.ToolTip = L("Kurlar: Avrupa Merkez Bankası · Altın / gümüş: uluslararası ons fiyatından");
     }
 
     private double CompactPrayerWidth()

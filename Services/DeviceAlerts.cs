@@ -83,7 +83,7 @@ public sealed class UsbService
 }
 
 /// <summary>
-/// İndirilenler klasörüne ya da masaüstüne yeni bir dosya inince haber verir. Klasör başına bir FileSystemWatcher kullanır
+/// İndirilenler klasörüne ya da masaüstüne yeni bir dosya inince (tarayıcı ya da e-posta eki) haber verir. Klasör başına bir FileSystemWatcher kullanır
 /// (yalnızca dosya adı değişikliklerini, alt klasörsüz); kapalıyken hiç oluşturulmaz.
 /// </summary>
 public sealed class DownloadService : IDisposable
@@ -116,17 +116,18 @@ public sealed class DownloadService : IDisposable
             return;
         }
         string? downloads = DownloadsFolder();
-        Watch(downloads, renamesOnly: false);
+        Watch(downloads, desktop: false);
 
-        // Masaüstü: tarayıcıda "masaüstüne kaydet" seçilen indirmeler. Masaüstüne başka şeyler de sık kaydedildiği için
-        // (kısayol, belge, kurulumun oluşturduğu simge) yalnızca geçici indirme dosyasının asıl dosyaya dönüşmesi sayılır.
+        // Masaüstü: tarayıcıda "masaüstüne kaydet" seçilen indirmeler ve e-posta uygulamasından (Outlook vb.) masaüstüne
+        // kaydedilen ekler. Outlook eki geçici dosya kullanmadan doğrudan yazar; bu yüzden yeni oluşan dosyalar da sayılır.
+        // Masaüstüne başka şeyler de sık geldiği için oradaki yeni dosyalar daha sıkı süzülür (bkz. LooksDownloaded).
         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         if (!string.Equals(Path.TrimEndingDirectorySeparator(desktop), Path.TrimEndingDirectorySeparator(downloads ?? ""),
                 StringComparison.OrdinalIgnoreCase))
-            Watch(desktop, renamesOnly: true);
+            Watch(desktop, desktop: true);
     }
 
-    private void Watch(string? dir, bool renamesOnly)
+    private void Watch(string? dir, bool desktop)
     {
         if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return;
         FileSystemWatcher? watcher = null;
@@ -142,12 +143,11 @@ public sealed class DownloadService : IDisposable
             {
                 if (IsTemp(e.OldFullPath) && !IsTemp(e.FullPath)) _ui.InvokeAsync(() => Report(e.FullPath));
             };
-            // Diğerleri doğrudan oluşturur (Firefox önce boş bir dosya açar: dolunca bildirilir)
-            if (!renamesOnly)
-                watcher.Created += (_, e) =>
-                {
-                    if (!IsTemp(e.FullPath)) _ui.InvokeAsync(() => ReportLater(e.FullPath));
-                };
+            // Diğerleri (ve e-posta uygulamaları) doğrudan oluşturur (Firefox önce boş bir dosya açar: dolunca bildirilir)
+            watcher.Created += (_, e) =>
+            {
+                if (!IsTemp(e.FullPath)) _ui.InvokeAsync(() => ReportLater(e.FullPath, desktop));
+            };
             watcher.EnableRaisingEvents = true;
             _watchers.Add(watcher);
         }
@@ -165,7 +165,22 @@ public sealed class DownloadService : IDisposable
                || name.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase);
     }
 
-    private void ReportLater(string path)
+    /// <summary>
+    /// Masaüstünde yeni görünen dosya gerçekten yeni kaydedilmiş bir dosya mı: kısayol / simge değil ve içeriği az önce
+    /// yazılmış. Gezginle kopyalanan ya da taşınan dosyalar eski değiştirilme tarihini koruduğu için sayılmaz.
+    /// </summary>
+    private static bool LooksDownloaded(FileInfo info)
+    {
+        if (ShortcutExt.Contains(info.Extension)) return false;
+        return DateTime.UtcNow - info.LastWriteTimeUtc < TimeSpan.FromMinutes(2);
+    }
+
+    private static readonly HashSet<string> ShortcutExt = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".lnk", ".url", ".ini", ".appref-ms", ".website"
+    };
+
+    private void ReportLater(string path, bool desktop)
     {
         var t = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(2) };
         t.Tick += (_, _) =>
@@ -174,7 +189,7 @@ public sealed class DownloadService : IDisposable
             try
             {
                 var info = new FileInfo(path);
-                if (info.Exists && info.Length > 0) Report(path);
+                if (info.Exists && info.Length > 0 && (!desktop || LooksDownloaded(info))) Report(path);
             }
             catch { }
         };

@@ -471,6 +471,7 @@ public partial class SettingsWindow : Window
         ["shelf"] = ("", "Dosya rafı"),
         ["system"] = ("", "Sistem"),
         ["launch"] = ("", "Kısayollar"),
+        ["game"] = ("\uE7FC", "Oyun"),
     };
 
     /// <summary>Sekme listesini (sıra okları + açma anahtarı) yeniden çizer.</summary>

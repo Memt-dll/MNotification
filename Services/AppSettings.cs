@@ -39,7 +39,7 @@ public sealed class AppSettings
 
     /// <summary>Çentik sekmelerinin kimlikleri, varsayılan sırayla.</summary>
     public static readonly string[] AllTabs =
-        { "media", "control", "lyrics", "bt", "notif", "weather", "daily", "timer", "tools", "calendar", "clipboard", "shelf", "launch", "system" };
+        { "media", "control", "lyrics", "bt", "notif", "weather", "daily", "timer", "tools", "calendar", "clipboard", "shelf", "launch", "system", "game" };
 
     public const string AccentDefault = "Default";
     /// <summary>Çentikteki vurgu rengi: "Default" (krem), "Windows" (sistem vurgu rengi) ya da <see cref="Accents"/> adı.</summary>

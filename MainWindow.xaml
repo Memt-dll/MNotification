@@ -450,6 +450,10 @@
                                              Tag="system" ToolTip="Sistem">
                                     <TextBlock Text="&#xE9D9;"/>
                                 </RadioButton>
+                                <RadioButton x:Name="TabGame" Style="{StaticResource IconTab}" Checked="Tab_Checked"
+                                             Tag="game" ToolTip="Oyun">
+                                    <TextBlock Text="&#xE7FC;"/>
+                                </RadioButton>
                                 <RadioButton x:Name="TabNotif" Style="{StaticResource IconTab}" Checked="Tab_Checked"
                                              Tag="notif" ToolTip="Bildirimler">
                                     <Grid x:Name="NotifTabGrid" Width="30" Height="28">
@@ -1324,18 +1328,19 @@
                                     <ItemsControl x:Name="CurrencyList" Grid.Row="1" VerticalAlignment="Center">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Grid Height="27">
+                                                <Grid Height="23">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto"/>
                                                         <ColumnDefinition/>
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <Border Width="20" Height="20" CornerRadius="10" Background="#1AFFFFFF"
+                                                    <Border Width="19" Height="19" CornerRadius="9.5" Background="{Binding Badge}"
                                                             VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Symbol}" FontSize="10" FontWeight="SemiBold"
+                                                        <TextBlock Text="{Binding Symbol}" FontSize="9.5" FontWeight="SemiBold"
+                                                                   Foreground="{Binding BadgeText}"
                                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
-                                                    <TextBlock Grid.Column="1" Text="{Binding Code}" FontSize="12" Margin="8,0,0,0"
+                                                    <TextBlock Grid.Column="1" Text="{Binding Code}" FontSize="12" Margin="8,0,6,0" TextTrimming="CharacterEllipsis"
                                                                Foreground="#B3FFFFFF" VerticalAlignment="Center"/>
                                                     <TextBlock Grid.Column="2" Text="{Binding Value}" FontSize="13" FontWeight="SemiBold"
                                                                VerticalAlignment="Center"/>
@@ -1625,6 +1630,9 @@
                                 </Grid>
                             </Border>
                         </UniformGrid>
+
+                        <!-- Oyun: piksel platform oyunu (PixelGame.cs) -->
+                        <Grid x:Name="GamePanel" Visibility="Collapsed"/>
 
                         <!-- Bildirimler -->
                         <Grid x:Name="NotifPanel" Visibility="Collapsed">
