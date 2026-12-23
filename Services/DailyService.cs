@@ -184,7 +184,7 @@ public sealed class CurrencyService
             using var doc = JsonDocument.Parse(await http.GetStringAsync("https://api.frankfurter.dev/v1/latest"));
             var rates = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase) { ["EUR"] = 1 };
             foreach (var p in doc.RootElement.GetProperty("rates").EnumerateObject()) rates[p.Name] = p.Value.GetDouble();
-            _perEur = rates;
+            SetRates(rates, _goldUsdOz, _silverUsdOz);
             _fetched = DateTime.UtcNow;
             if (DateTime.TryParse(doc.RootElement.GetProperty("date").GetString(), CultureInfo.InvariantCulture,
                     DateTimeStyles.None, out var d)) Date = d;
@@ -199,6 +199,14 @@ public sealed class CurrencyService
         }
         finally { _busy = false; }
         Changed?.Invoke();
+    }
+
+    /// <summary>1 EUR'nun karşılıkları ve ons fiyatları (USD); testler de ağ olmadan bunu kullanır.</summary>
+    internal void SetRates(Dictionary<string, double> perEur, double? goldUsdOz = null, double? silverUsdOz = null)
+    {
+        _perEur = perEur;
+        _goldUsdOz = goldUsdOz;
+        _silverUsdOz = silverUsdOz;
     }
 
     /// <summary>Madenin ons fiyatı (USD); alınamazsa null (kurlar yine gösterilir).</summary>

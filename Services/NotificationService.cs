@@ -17,6 +17,13 @@ public sealed class NotifItem
     public ImageSource? Icon { get; init; }
     public System.Windows.Visibility IconVisibility =>
         Icon != null ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+
+    private string? _code;
+    /// <summary>Metindeki tek kullanımlık doğrulama kodu ("" : yok).</summary>
+    public string Code => _code ??= VerificationCode.Find(Title, Body) ?? "";
+    public bool HasCode => Code.Length > 0;
+    public System.Windows.Visibility CodeVisibility =>
+        HasCode ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
 }
 
 /// <summary>Windows bildirimlerini okur (Ayarlar > Gizlilik > Bildirimler erişimi gerekir).</summary>

@@ -48,6 +48,11 @@ jobs:
           "VERSION=$v" >> $env:GITHUB_ENV
           Write-Host "Sürüm: $v"
 
+      # Testler geçmezse sürüm yayınlanmaz: her sürüm kullanıcılara kendiliğinden kurulur
+      - name: Testleri çalıştır
+        shell: pwsh
+        run: dotnet test tests/MNotification.Tests/MNotification.Tests.csproj -c Release
+
       - name: Inno Setup kur
         shell: pwsh
         run: |
@@ -69,7 +74,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MNotification-Setup
-          path: dist/*.exe
+          path: |
+            dist/*.exe
+            dist/*.sha256
 
       # Sürüm notları: önceki sürümden bu yana commit mesajları (uygulamadaki "Yenilikler" bunu açar)
       - name: Sürüm notlarını hazırla
@@ -91,7 +98,11 @@ jobs:
           tag_name: v${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
           name: MNotification ${{ env.VERSION }}
-          files: dist/*.exe
+          # .sha256 zorunlu: uygulama güncellemeyi bununla doğrular, yoksa kurmaz
+          files: |
+            dist/*.exe
+            dist/*.sha256
+          fail_on_unmatched_files: true
           body_path: notes.md
           make_latest: true
 

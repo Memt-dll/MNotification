@@ -10,6 +10,7 @@ Aşağıdaki bilgiler yalnızca çentikte göstermek için **bilgisayarınızda*
 
 - **Çalan medya:** Windows'un medya kontrollerinden şarkı / video adı, sanatçı ve kapak resmi.
 - **Bildirimler:** Windows'ta izin verdiğinizde gelen bildirimlerin başlığı ve metni. Son 20 bildirim yalnızca uygulama açıkken bellekte tutulur.
+- **Doğrulama kodları ve ekran görüntüleri:** Bildirimdeki doğrulama kodu ve "Metni kopyala" dediğinizde görüntüdeki yazı bilgisayarınızda bulunur; yalnızca siz isteyince panoya kopyalanır.
 - **Bluetooth:** Eşleştirilmiş cihazların adı ve bağlı olup olmadıkları.
 
 ## İnternete gönderilen bilgiler
@@ -35,7 +36,7 @@ Sorularınız için: https://github.com/Memt-dll/MNotification/issues
 
 MNotification is a notch (Dynamic Island) app for Windows. It does not collect, sell or send your personal data to any server. The app has no server of its own.
 
-- **Read locally only (never sent or stored):** the currently playing media (title, artist, cover) from Windows media controls; the title and text of notifications, if you grant notification access (the last 20 are kept in memory only while the app runs); names and connection state of paired Bluetooth devices.
+- **Read locally only (never sent or stored):** the currently playing media (title, artist, cover) from Windows media controls; the title and text of notifications, if you grant notification access (the last 20 are kept in memory only while the app runs); verification codes in notifications and, when you choose "Copy text", the text in a screenshot (copied to the clipboard only when you ask); names and connection state of paired Bluetooth devices.
 - **Sent over the internet:** if weather is enabled, the approximate coordinates of your chosen city or Windows location are sent to [Open-Meteo](https://open-meteo.com); city searches send the typed city name to Open-Meteo's geocoding service. No identity is included. Weather can be turned off in settings. The GitHub edition also checks GitHub for new versions; the Microsoft Store edition does not (the Store handles updates).
 - **Stored locally:** your settings in `%AppData%\MNotification\settings.json`, removed when the app is uninstalled.
 - MNotification does not collect personal information from anyone, including children.

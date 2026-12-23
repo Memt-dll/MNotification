@@ -4,8 +4,10 @@ namespace MNotification;
 
 public partial class App : Application
 {
-    private const string MutexName = "MNotification.SingleInstance";
-    private const string ShowEventName = "MNotification.ShowSettings";
+    // Demo kopyası, açık olan normal kopyanın yanında çalışabilir
+    private static readonly string Suffix = Services.Demo.On ? ".Demo" : "";
+    private static readonly string MutexName = "MNotification.SingleInstance" + Suffix;
+    private static readonly string ShowEventName = "MNotification.ShowSettings" + Suffix;
     /// <summary>Uygulama kendini yeniden başlatırken yeni kopyaya verilen argüman.</summary>
     public const string RestartArg = "--restarting";
 

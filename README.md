@@ -33,13 +33,15 @@ Kaldırmak için: **Ayarlar › Uygulamalar › MNotification › Kaldır**.
 - **Medya:** Kapak resmi, şarkı adı, sanatçı, uygulama, ilerleme çubuğu; önceki / oynat-duraklat / sonraki. Arka planda kapak resminden bulanık bir ortam rengi oluşur. Spotify, YouTube (Chrome / Edge / Firefox), Medya Oynatıcı vb. desteklenir; birden fazla kaynak varsa çalan otomatik seçilir.
 - **İleri / geri sarma:** İlerleme çubuğuna tıklayın ya da sürükleyin; fare tekerleğiyle ±10 saniye.
 - **Birden fazla ekran:** Çentik ana ekranda, seçilen bir ekranda ya da tüm ekranlarda gösterilebilir. Servisler tek kez çalışır, her ekran yalnızca hafif bir pencere ekler.
-- **Otomatik güncelleme:** GitHub'a her push'tan sonra yeni sürüm derlenir; kurulu uygulamalar saatte bir denetleyip kendini sessizce günceller ve yeniden açılır (kurulum ekranı çıkmaz). Ayarlardan kapatılabilir, "Şimdi denetle" / "Güncelle" ile elle de yapılabilir.
+- **Otomatik güncelleme:** GitHub'a her push'tan sonra yeni sürüm derlenir; kurulu uygulamalar saatte bir denetleyip kendini sessizce günceller ve yeniden açılır (kurulum ekranı çıkmaz). İndirilen dosyanın SHA-256 özeti sürümle yayınlanan özetle karşılaştırılır; uyuşmazsa kurulmaz. Ayarlardan kapatılabilir, "Şimdi denetle" / "Güncelle" ile elle de yapılabilir.
 - **Bluetooth:** Eşleştirilmiş cihazlar ve bağlantı durumu. Bir cihaz bağlanınca veya bağlantısı kopunca çentikte kısa bir bildirim çıkar. Kulaklık gibi pil bilgisi veren cihazların pil yüzdesi de görünür (sekme açılınca bir kez okunur).
 - **Caps Lock / Num Lock:** Tuşa basınca açık mı kapalı mı olduğu çentikte görünür.
 - **USB sürücüler:** USB bellek ya da harici disk takılınca çentikte adı ve boş alanı görünür, tıklayınca açılır. Çıkarılınca da haber verir.
 - **İndirmeler:** İndirilenler klasörüne bir dosya inince çentikte görünür ve dosya rafına eklenir. Tıklayınca klasörde gösterir.
 - **Bildirimler:** Windows bildirimleri çentikte kısa süre görünür ve listede birikir. Listedeki ✕ ile bildirim Windows bildirim merkezinden de kaldırılır.
 - **Ekran görüntüleri:** Win+Shift+S ya da Win+PrtScn ile alınan görüntü çentikte küçük resimle görünür; kaydedilenler dosya rafına eklenir. Kopyalananlar listesi resimleri de tutar (son 4 resim, yalnızca bellekte).
+- **Görüntüden metin:** Ekran görüntüsü bildirimindeki "Metni kopyala" düğmesi görüntüdeki yazıyı panoya kopyalar. Windows'un kendi metin tanıması kullanılır; internet gerekmez.
+- **Doğrulama kodu:** Bildirimde "kodunuz 482913" gibi bir kod varsa çentikte "Kopyala" düğmesi, bildirim listesinde de kodun düğmesi çıkar. Kopyalanan kod pano geçmişine girmez.
 - **Ağ:** İnternet bağlantısı kopunca, geri gelince ya da başka bir Wi-Fi ağına geçince çentikte uyarı.
 - **Kronometre:** Zamanlayıcı sekmesinde, tur kaydıyla.
 - **Kısayollar sekmesi:** Sık açılan uygulama, klasör ve web adresleri (en fazla 12); Ayarlar › Sekmeler'den eklenir.
@@ -62,6 +64,12 @@ dotnet build -c Release
 .\bin\Release\net10.0-windows10.0.19041.0\MNotification.exe
 ```
 
+### Testler
+```powershell
+dotnet test tests\MNotification.Tests\MNotification.Tests.csproj
+```
+Her push'ta yayından önce de çalışır; test geçmezse sürüm çıkmaz.
+
 ### Kurulum dosyasını yerelde üretmek
 [Inno Setup 6](https://jrsoftware.org/isdl.php) gerekir (`winget install JRSoftware.InnoSetup`).
 ```powershell
@@ -79,6 +87,8 @@ GitHub Actions (`.github/workflows/release.yml`) uygulamayı derler, kurulum dos
 Assets/                    ikon (app.ico, png'ler, orijinal kaynak)
 Services/                  medya, Bluetooth, bildirim, ayarlar, tepsi ikonu, Ctrl+Win kısayolu
 MainWindow.xaml(.cs)       çentik arayüzü ve animasyonlar
+Panels/                    çentik penceresinin sekmelere göre bölünmüş kodu (MainWindow.*.cs)
+tests/                     otomatik testler
 SettingsWindow.xaml(.cs)   ayarlar penceresi
 Setup/MNotification-Setup.exe  hazır kurulum dosyası (en güncel sürüm)
 installer/MNotification.iss    Inno Setup kurulum betiği

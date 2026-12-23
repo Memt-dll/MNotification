@@ -349,7 +349,11 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
+                    <!-- Bildirimin düğmesi (ör. "Kopyala", "Metni kopyala") -->
+                    <Button x:Name="PeekActionBtn" Grid.Column="2" Style="{StaticResource PillBtn}" FontSize="12"
+                            Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" Click="PeekAction_Click"/>
                     <Border Width="42" Height="42" CornerRadius="12" BorderThickness="1.5"
                             BorderBrush="{DynamicResource AccentGradient}" Background="#1AFFFFFF">
                         <Grid>
@@ -1654,6 +1658,16 @@
                                                     </Grid.ColumnDefinitions>
                                                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top"
                                                                 Margin="8,0,0,0">
+                                                        <!-- Doğrulama kodu varsa: tıklayınca kopyalanır -->
+                                                        <Button Style="{StaticResource PillBtn}" Margin="0,0,6,0" Height="24"
+                                                                ToolTip="{DynamicResource CopyCodeTip}"
+                                                                Visibility="{Binding CodeVisibility}" Click="NotifCopyCode_Click">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <TextBlock Text="&#xE8C8;" FontFamily="{StaticResource Icons}" FontSize="10"
+                                                                           VerticalAlignment="Center" Margin="0,1,5,0"/>
+                                                                <TextBlock Text="{Binding Code}" FontWeight="SemiBold"/>
+                                                            </StackPanel>
+                                                        </Button>
                                                         <Button Style="{StaticResource HeaderIconBtn}" Width="24" Height="24"
                                                                 FontSize="10" ToolTip="{DynamicResource MuteAppTip}"
                                                                 Click="NotifMuteApp_Click">

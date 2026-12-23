@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Win32;
 
@@ -10,7 +11,7 @@ using static MNotification.Services.Loc;
 namespace MNotification.Services;
 
 /// <summary>
-/// GitHub Releases'tan yeni sürüm denetler, kurulum dosyasını indirir ve sessizce kurar.
+/// GitHub Releases'tan yeni sürüm denetler, kurulum dosyasını indirir, SHA-256 özetini doğrular ve sessizce kurar.
 /// HttpClient yalnızca denetim sırasında oluşturulup atılır (boşta ek RAM yok).
 /// </summary>
 public sealed class UpdateService
@@ -70,6 +71,12 @@ public sealed class UpdateService
             Set(UpdateState.Available, L("Yeni sürüm hazır: {0}", Fmt(Latest)));
             if (install) await DownloadAndInstallAsync(http);
         }
+        catch (InvalidDataException ex)
+        {
+            LastCheck = DateTime.Now;
+            Set(UpdateState.Error, L("Güncelleme doğrulanamadı, kurulmadı"));
+            App.LogError(ex);
+        }
         catch (Exception ex)
         {
             LastCheck = DateTime.Now;
@@ -95,6 +102,11 @@ public sealed class UpdateService
             using var http = CreateClient();
             await DownloadAndInstallAsync(http);
         }
+        catch (InvalidDataException ex)
+        {
+            Set(UpdateState.Error, L("Güncelleme doğrulanamadı, kurulmadı"));
+            App.LogError(ex);
+        }
         catch (Exception ex)
         {
             Set(UpdateState.Error, L("Güncelleme indirilemedi"));
@@ -112,6 +124,9 @@ public sealed class UpdateService
         foreach (var old in Directory.GetFiles(dir, "*.exe"))
             try { File.Delete(old); } catch { }
         string file = Path.Combine(dir, _assetName);
+
+        // Özet kurulum dosyasıyla birlikte yayınlanır (release.yml); okunamazsa boşuna indirilmez, kurulmaz
+        string expected = await FetchHashAsync(http, _assetUrl + ".sha256", _assetName);
 
         Set(UpdateState.Downloading, $"{Fmt(Latest)} indiriliyor… %0");
         using (var resp = await http.GetAsync(_assetUrl, HttpCompletionOption.ResponseHeadersRead))
@@ -135,6 +150,16 @@ public sealed class UpdateService
         if (_assetSize > 0 && new FileInfo(file).Length != _assetSize)
             throw new IOException("İndirilen dosya eksik");
 
+        // Dosya doğrulamadan kurulumun başlamasına kadar açık tutulur: bu arada başka bir program değiştiremez
+        using var verified = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+        string actual = Convert.ToHexString(await SHA256.HashDataAsync(verified));
+        if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+        {
+            verified.Dispose();
+            try { File.Delete(file); } catch { }
+            throw new InvalidDataException($"SHA-256 uyuşmuyor: beklenen {expected}, inen {actual}");
+        }
+
         Set(UpdateState.Installing, $"{Fmt(Latest)} kuruluyor…");
         Installing?.Invoke(Latest);
         await Task.Delay(2500); // çentikteki "güncelleniyor" bildirimi görünsün
@@ -146,6 +171,29 @@ public sealed class UpdateService
             UseShellExecute = true
         });
         System.Windows.Application.Current.Shutdown();
+    }
+
+    private static async Task<string> FetchHashAsync(HttpClient http, string url, string fileName)
+    {
+        using var resp = await http.GetAsync(url);
+        if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
+            throw new InvalidDataException("Sürümde SHA-256 dosyası yok: " + url);
+        resp.EnsureSuccessStatusCode();
+        return ParseHash(await resp.Content.ReadAsStringAsync(), fileName)
+               ?? throw new InvalidDataException("SHA-256 dosyası okunamadı: " + url);
+    }
+
+    /// <summary>"&lt;64 haneli özet&gt;  dosya-adı" satırından bu dosyanın özetini okur; biçim ya da ad uymuyorsa null.</summary>
+    internal static string? ParseHash(string content, string fileName)
+    {
+        foreach (var line in content.Split('\n'))
+        {
+            var parts = line.Trim().TrimStart('\uFEFF').Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (parts.Length == 2 && parts[0].Length == 64 && parts[0].All(char.IsAsciiHexDigit)
+                && string.Equals(parts[1].TrimStart('*'), fileName, StringComparison.OrdinalIgnoreCase))
+                return parts[0];
+        }
+        return null;
     }
 
     /// <summary>

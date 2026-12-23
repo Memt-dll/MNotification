@@ -48,6 +48,7 @@ internal static class Demo
 
     public static IEnumerable<NotifItem> Notifications() => new[]
     {
+        new NotifItem { App = "Banka", Title = "Doğrulama kodu", Body = "Kodunuz 482913. Kimseyle paylaşmayın.", Time = "15:14" },
         new NotifItem { App = "Takvim", Title = "Ekip toplantısı", Body = "15:30 · Toplantı odası 2", Time = "15:12" },
         new NotifItem { App = "Mesajlar", Title = "Ayşe", Body = "Akşam yemeğe çıkalım mı? 🍝", Time = "14:58" },
         new NotifItem { App = "E-posta", Title = "Haftalık rapor hazır", Body = "Raporu inceleyip onaylayabilirsiniz", Time = "14:20" },

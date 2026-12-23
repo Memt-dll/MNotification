@@ -15,6 +15,9 @@ public sealed record PeekItem(string Title, string Text, string Glyph, ImageSour
     public double? Level { get; init; }
     /// <summary>Bildirime tıklanınca yapılacak iş (ör. uygulamayı ya da sürüm notlarını aç).</summary>
     public Action? Click { get; init; }
+    /// <summary>Bildirimin sağındaki düğmenin yazısı ve işi (ör. "Kopyala"); null: düğme yok.</summary>
+    public string? ActionText { get; init; }
+    public Action? Action { get; init; }
 }
 
 /// <summary>
@@ -144,13 +147,15 @@ public sealed class AppHost
             NotificationsChanged?.Invoke();
             // Sessize alınan uygulamaların bildirimi listede birikir ama çentikte açılmaz
             if (Settings.MutedApps.Contains(n.App, StringComparer.OrdinalIgnoreCase)) return;
-            Peek(new PeekItem(n.Title, n.Body.Length > 0 ? n.Body : n.App, "", n.Icon)
+            Peek(new PeekItem(n.Title, n.Body.Length > 0 ? n.Body : n.App, "\uEA8F", n.Icon)
             {
-                Click = n.AppId.Length > 0 ? () => NotificationService.OpenApp(n) : null
+                Click = n.AppId.Length > 0 ? () => NotificationService.OpenApp(n) : null,
+                ActionText = n.HasCode ? L("Kopyala") : null,
+                Action = n.HasCode ? () => CopyCode(n) : null
             });
         });
         Updates.Installing += v => Peek(new PeekItem(L("MNotification güncelleniyor"),
-            L("Sürüm {0} kuruluyor, birazdan yeniden açılacak", UpdateService.Fmt(v)), "", null), urgent: true);
+            L("Sürüm {0} kuruluyor, birazdan yeniden açılacak", UpdateService.Fmt(v)), "\uE896", null), urgent: true);
 
         // Ses / parlaklık göstergesi
         Volume.Changed += (level, muted) =>
@@ -238,7 +243,9 @@ public sealed class AppHost
                         Shelf.Add(new[] { path });
                         ShowInFolder(path);
                     }
-                }
+                },
+                ActionText = L("Metni kopyala"),
+                Action = () => _ = CopyTextFromImageAsync(() => Task.FromResult(png))
             });
         };
         Screenshots.Saved += (path, thumb) =>
@@ -247,7 +254,12 @@ public sealed class AppHost
             if (DateTime.UtcNow - _lastShotPeek < TimeSpan.FromSeconds(3)) return;
             _lastShotPeek = DateTime.UtcNow;
             Peek(new PeekItem(L("Ekran görüntüsü kaydedildi"), System.IO.Path.GetFileName(path) + " · " + L("rafa eklendi"),
-                "", thumb) { Click = () => OpenUrl(path) });
+                "\uE8B9", thumb)
+            {
+                Click = () => OpenUrl(path),
+                ActionText = L("Metni kopyala"),
+                Action = () => _ = CopyTextFromImageAsync(() => System.IO.File.ReadAllBytesAsync(path))
+            });
         };
 
         // Mikrofon kısayolu (Ctrl + Alt + M)
@@ -301,6 +313,47 @@ public sealed class AppHost
         // Sessizdeyken çentikte bildirim açılmaz (güncelleme gibi acil olanlar hariç)
         if (!urgent && Settings.MuteNotifications) return;
         foreach (var w in _windows.Values) w.Peek(item, urgent);
+    }
+
+    /// <summary>Bildirimdeki doğrulama kodunu panoya kopyalar.</summary>
+    public void CopyCode(NotifItem n)
+    {
+        if (!n.HasCode) return;
+        ShowOsd(ClipboardText.Set(n.Code, secret: true)
+            ? new PeekItem(L("{0} kopyalandı", n.Code), n.App, "\uE8C8", n.Icon)
+            : new PeekItem(L("Kopyalanamadı"), L("Pano başka bir uygulamada açık, yeniden deneyin"), "\uE783", null));
+    }
+
+    private bool _readingText;
+
+    /// <summary>Görüntüdeki yazıyı okuyup panoya kopyalar ve sonucu çentikte gösterir.</summary>
+    private async Task CopyTextFromImageAsync(Func<Task<byte[]>> load)
+    {
+        if (_readingText) return;
+        _readingText = true;
+        try
+        {
+            ShowOsd(new PeekItem(L("Metin okunuyor…"), L("Görüntü bilgisayarınızdan çıkmaz"), "\uE8C8", null));
+            var (status, text) = await OcrService.ReadAsync(await load());
+            ShowOsd(status switch
+            {
+                OcrService.Status.Ok when ClipboardText.Set(text) =>
+                    new PeekItem(L("Metin kopyalandı"), text.ReplaceLineEndings(" "), "\uE8C8", null),
+                OcrService.Status.Ok =>
+                    new PeekItem(L("Kopyalanamadı"), L("Pano başka bir uygulamada açık, yeniden deneyin"), "\uE783", null),
+                OcrService.Status.NoText => new PeekItem(L("Metin bulunamadı"), L("Bu görüntüde okunabilen yazı yok"), "\uE783", null),
+                OcrService.Status.NoLanguage =>
+                    new PeekItem(L("Metin tanıma yüklü değil"), L("Windows dil ayarlarından dil paketini ekleyin"), "\uE783", null),
+                _ => new PeekItem(L("Metin okunamadı"), L("Görüntü açılamadı"), "\uE783", null),
+            });
+        }
+        catch (Exception ex)
+        {
+            // Dosya bu arada silinmiş / taşınmış olabilir
+            App.LogError(ex);
+            ShowOsd(new PeekItem(L("Metin okunamadı"), L("Görüntü açılamadı"), "\uE783", null));
+        }
+        finally { _readingText = false; }
     }
 
     /// <summary>Mikrofonu sessize alır / açar ve çentikte gösterir (kısayol ya da Denetim sekmesinden).</summary>
@@ -500,7 +553,7 @@ public sealed class AppHost
     {
         if (c is not { } color)
         {
-            ShowOsd(new PeekItem(L("Renk seçici"), L("Vazgeçildi"), "", null));
+            ShowOsd(new PeekItem(L("Renk seçici"), L("Vazgeçildi"), "\uEF3C", null));
             return;
         }
         string hex = ColorPicker.Hex(color);
@@ -554,7 +607,7 @@ public sealed class AppHost
                 {
                     _lastPrayerAlert = key;
                     string city = Settings.WeatherCity.Split(',')[0];
-                    Peek(new PeekItem(L("{0} vakti", s.Name), s.TimeText + (city.Length > 0 ? " · " + city : ""), "", null));
+                    Peek(new PeekItem(L("{0} vakti", s.Name), s.TimeText + (city.Length > 0 ? " · " + city : ""), "\uE823", null));
                 }
             }
         }

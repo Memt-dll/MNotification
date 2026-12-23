@@ -36,4 +36,9 @@ if (-not $iscc) {
 & $iscc "/DAppVersion=$Version" .\installer\MNotification.iss
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup derlemesi başarısız" }
 
-Write-Host "Hazır: dist\MNotification-Setup-$Version.exe" -ForegroundColor Green
+# 4) SHA-256 özeti: uygulama indirdiği güncellemeyi bununla doğrular, özet yoksa kurmaz
+$name = "MNotification-Setup-$Version.exe"
+$hash = (Get-FileHash ".\dist\$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+[IO.File]::WriteAllText("$PSScriptRoot\dist\$name.sha256", "$hash  $name`n")
+
+Write-Host "Hazır: dist\$name" -ForegroundColor Green

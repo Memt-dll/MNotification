@@ -24,6 +24,14 @@
     <SatelliteResourceLanguages>tr</SatelliteResourceLanguages>
   </PropertyGroup>
 
+  <!-- Testler ayrı bir proje: bu klasörün altındaki dosyalar uygulamaya derlenmesin -->
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**;publish\**;dist\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MNotification.Tests" />
+  </ItemGroup>
+
   <ItemGroup>
     <Resource Include="Assets\icon-64.png" />
     <None Remove="Assets\icon-1024.png;Assets\make-icons.ps1" />

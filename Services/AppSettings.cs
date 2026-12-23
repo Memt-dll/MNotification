@@ -181,17 +181,24 @@ public sealed class AppSettings
 
     private static readonly string Dir =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MNotification");
-    private static readonly string FilePath = Path.Combine(Dir, "settings.json");
+    // Demo modunda ve testlerde kullanıcının gerçek ayarlarına dokunulmaz
+    private static readonly string DefaultPath = Demo.On
+        ? Path.Combine(Path.GetTempPath(), "MNotification-Demo", "settings.json")
+        : Path.Combine(Dir, "settings.json");
+    private string _path = DefaultPath;
 
-    public static AppSettings Load()
+    public static AppSettings Load() => Load(DefaultPath);
+
+    internal static AppSettings Load(string path)
     {
         try
         {
-            if (File.Exists(FilePath))
+            if (File.Exists(path))
             {
-                var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath));
+                var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path));
                 if (s != null)
                 {
+                    s._path = path;
                     s.Scale = Math.Clamp(s.Scale, MinScale, MaxScale);
                     if (string.IsNullOrWhiteSpace(s.FontFamily)) s.FontFamily = DefaultFont;
                     if (string.IsNullOrWhiteSpace(s.Display)) s.Display = DisplayPrimary;
@@ -202,7 +209,7 @@ public sealed class AppSettings
             }
         }
         catch { /* bozuk dosya: varsayılanlar */ }
-        return new AppSettings();
+        return new AppSettings { _path = path };
     }
 
     /// <summary>Dosyadan gelen değerleri geçerli aralığa çeker, eksik sekmeleri ekler.</summary>
@@ -260,8 +267,8 @@ public sealed class AppSettings
     {
         try
         {
-            Directory.CreateDirectory(Dir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            File.WriteAllText(_path, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch { }
         Changed?.Invoke();
