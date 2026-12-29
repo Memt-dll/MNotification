@@ -64,7 +64,7 @@ public sealed partial class PixelGame
     internal enum Slot { Outfit, Hat, Knife }
     internal sealed record ShopItem(string Id, string Name, int Price, Slot Slot);
 
-    // Oyunun tamamında en çok 168 altın var (1. bölümde 16): ilk eşya 2-3 bölümde, hepsi birkaç turda alınabilir.
+    // Oyunun tamamında en çok 293 altın var (1. bölümde 16): ilk eşya 2-3 bölümde, hepsi birkaç turda alınabilir.
     // Bölüm seçerek kolay bölümden altın kasılamaz (GameSave.Taken)
     internal static readonly ShopItem[] ShopItems =
     {

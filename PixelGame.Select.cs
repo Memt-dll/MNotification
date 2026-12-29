@@ -33,7 +33,7 @@ public sealed partial class PixelGame
         for (int start = 0; start < Levels.Length; start += LevelsPerChapter)
         {
             int chapter = start / LevelsPerChapter + 1;
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 3) };
             var title = new StackPanel { Width = 66, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
             title.Children.Add(new TextBlock { Text = L("Chapter {0}", chapter), FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White });
             title.Children.Add(new TextBlock { Text = ChapterName(chapter), FontSize = 9, Foreground = Faded, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -41,8 +41,8 @@ public sealed partial class PixelGame
             for (int i = start; i < start + LevelsPerChapter; i++)
             {
                 int index = i;
-                var name = new TextBlock { FontSize = 13, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center, Foreground = Brushes.White };
-                var info = new TextBlock { FontSize = 9, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center };
+                var name = new TextBlock { FontSize = 11, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center, Foreground = Brushes.White };
+                var info = new TextBlock { FontSize = 8, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center };
                 var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 stack.Children.Add(name);
                 stack.Children.Add(info);
@@ -53,7 +53,7 @@ public sealed partial class PixelGame
                     UseLevelSelection();
                 });
                 card.Width = 35;
-                card.Height = 38;
+                card.Height = 30;
                 card.Margin = new Thickness(1.5, 0, 1.5, 0);
                 row.Children.Add(card);
                 _levelCards.Add((card, name, info));
@@ -79,7 +79,12 @@ public sealed partial class PixelGame
         _root.Children.Add(_select);
     }
 
-    private static string ChapterName(int chapter) => chapter == 1 ? L("Tilki Koşusu") : L("Ateş Mağarası");
+    private static string ChapterName(int chapter) => chapter switch
+    {
+        1 => L("Tilki Koşusu"),
+        2 => L("Ateş Mağarası"),
+        _ => L("Gök Kalesi"),
+    };
 
     private void OpenSelect()
     {

@@ -35,7 +35,15 @@ public sealed class GamePlayTests(ITestOutputHelper output)
         public double Y => Get<double>("_py");
         public bool OnGround => Get<bool>("_onGround");
         public void NoMobs() => ((System.Collections.IList)Field("_mobs").GetValue(_g)!).Clear();
-        public void Steps(int n) { for (int i = 0; i < n; i++) Call("Step"); }
+        private static readonly MethodInfo Foreground = typeof(PixelGame).GetMethod("GetForegroundWindow", BindingFlags.Static | BindingFlags.NonPublic)!;
+        public void Steps(int n)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                Set("_fg", Foreground.Invoke(null, null)!); // test sürerken pencere değişirse oyun duraklamasın
+                Call("Step");
+            }
+        }
     }
 
     /// <summary>WPF öğeleri STA iş parçacığı ister.</summary>
@@ -59,13 +67,58 @@ public sealed class GamePlayTests(ITestOutputHelper output)
         double feet = g.Y + 12;
         g.Call("EatMushroom");
         Assert.True(g.Big);
-        Assert.Equal(feet, g.Y + 18); // ayaklar yerinde kalır
+        Assert.Equal(feet, g.Y + 15); // ayaklar yerinde kalır
         g.Call("Hurt", false);
         Assert.False(g.Big);
         g.Call("Hurt", false); // dokunulmazken yanmaz
         g.Steps(60);
         Assert.Equal("Playing", g.State);
         Assert.InRange(g.X, 80, 110);
+    });
+
+    /// <summary>İki karelik aralık: yerde yürüyerek, yüksekteyse zıplayarak girilir.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Iki_karelik_araliktan_gecilir(bool big, bool raised) => Sta(() =>
+    {
+        var g = new Game();
+        g.NoMobs();
+        var map = new char[10, 60];
+        int floor = raised ? 6 : 8; // aralığın zemini
+        for (int r = 0; r < 10; r++)
+            for (int c = 0; c < 60; c++)
+                map[r, c] = r >= 8 || (c is >= 20 and < 30 && (r >= floor || r == floor - 3)) ? 'X' : '.';
+        g.Set("_map", map);
+        g.Set("_cols", 60);
+        g.Set("_flagCol", 58);
+        if (big) g.Call("EatMushroom");
+        g.Key(Key.Right, true);
+        for (int i = 0; i < 600 && g.X < 31 * 8; i++)
+        {
+            if (raised && g.OnGround) g.Key(Key.Up, g.X is > 130 and < 160);
+            g.Steps(1);
+        }
+        Assert.True(g.X >= 31 * 8, $"x = {g.X}");
+        Assert.Equal(big, g.Big);
+    });
+
+    [Fact]
+    public void Tavanin_altinda_buyuyunce_tasa_gomulmez() => Sta(() =>
+    {
+        var g = new Game();
+        g.NoMobs();
+        var map = new char[10, 60];
+        for (int r = 0; r < 10; r++) for (int c = 0; c < 60; c++) map[r, c] = r >= 8 || r == 4 ? 'X' : '.';
+        g.Set("_map", map);
+        g.Set("_cols", 60);
+        g.Set("_flagCol", 58);
+        g.Set("_px", 100.0);
+        g.Set("_py", 40.0); // kafa tavana değiyor
+        g.Call("EatMushroom");
+        Assert.Equal(40.0, g.Y);
     });
 
     [Fact]
@@ -216,6 +269,8 @@ public sealed class GamePlayTests(ITestOutputHelper output)
         string all = string.Concat(chunks.SelectMany(c => c));
         Assert.Equal(1, all.Count(c => c == '@'));
         Assert.Equal(1, all.Count(c => c == 'F'));
+        Assert.Equal(level % 10 == 9 ? 1 : 0, all.Count(c => c == 'B')); // canavar yalnızca Chapter sonunda
+        Assert.Equal(1, all.Count(c => c is 'm' or 'M')); // bölüm başına tek mantar
     }
 
     public static TheoryData<int, bool> LevelsAndSizes
@@ -238,15 +293,15 @@ public sealed class GamePlayTests(ITestOutputHelper output)
         g.Call("LoadLevel", level);
         int frames = 0;
         var lost = new List<int>();
-        for (; frames < 60 * 180 && g.State == "Playing"; frames++)
+        for (; frames < 60 * 240 && g.State == "Playing" && !g.Get<bool>("_arena"); frames++) // canavar ayrı sınanır
         {
             var map = g.Get<char[,]>("_map");
             if (big && !g.Big) g.Call("EatMushroom");
-            if (!big && g.Big) { g.Set("_big", false); g.Set("_py", g.Y + 6); }
-            int h = big ? 18 : 12;
+            if (!big && g.Big) { g.Set("_big", false); g.Set("_py", g.Y + 3); }
+            int h = big ? 15 : 12;
             int cols = map.GetLength(1), body = (int)(g.Y + h - 1) / 8;
             char At(int c, int r) => c >= 0 && c < cols && r is >= 0 and < 10 ? map[r, c] : '.';
-            bool Solid(int c, int r) => At(c, r) is '#' or '=' or '?' or 'M' or 'U' or 'X';
+            bool Solid(int c, int r) => At(c, r) is '#' or '=' or '?' or 'M' or 'U' or 'X' or '~';
             int c1 = (int)(g.X + 7) / 8;
             bool jump = Solid(c1 + 1, body) || !Solid(c1 + 1, body + 1) || At(c1 + 1, body) == '^';
             foreach (var m in g.Get<System.Collections.IEnumerable>("_mobs"))
@@ -274,13 +329,205 @@ public sealed class GamePlayTests(ITestOutputHelper output)
             if (lost.Count > 30) break;
         }
         output.WriteLine($"bölüm {level + 1} {(big ? "büyük" : "küçük")}: {frames / 60} sn, darbe {lost.Count} [{string.Join(",", lost.Take(12))}], altın {g.Get<int>("_coins")}, sütun {(int)g.X / 8}/{g.Get<int>("_cols")}");
+        Assert.Equal(level % 10 == 9 ? "Playing" : "Clear", g.State);
+        Assert.Equal(level % 10 == 9, g.Get<bool>("_arena"));
+    });
+
+    /// <summary>Yerden de değse direğin tepesinden iner, sonra yürüyüp gider; dükkân açılmadan biter.</summary>
+    [Theory, MemberData(nameof(LevelsAndSizes))]
+    public void Bolum_sonunda_bayraktan_sallanarak_iner(int level, bool big) => Sta(() =>
+    {
+        var g = new Game();
+        g.Set("_level", level);
+        g.Call("LoadLevel", level);
+        g.NoMobs();
+        g.Set("_boss", null!); // canavar yenilmiş sayılır
+        if (big) g.Call("EatMushroom");
+        int h = big ? 15 : 12, pole = g.Get<int>("_flagCol") * 8 + 3;
+        g.Set("_px", pole - 4.0);
+        g.Set("_py", 64.0 - h);
+        g.Steps(1);
         Assert.Equal("Clear", g.State);
+
+        double top = g.Y, left = 0, right = 0;
+        int frames = 0;
+        while (g.Get<object>("_pole").ToString() != "None")
+        {
+            g.Steps(1);
+            top = Math.Min(top, g.Y);
+            left = Math.Min(left, g.Get<double>("_sway"));
+            right = Math.Max(right, g.Get<double>("_sway"));
+            Assert.True(++frames <= 85);
+        }
+        Assert.Equal(g.Get<int>("_flagRow") * 8.0, top);
+        Assert.True(left < -4 && right > 4); // iki yana da sallanır
+        Assert.Equal(64.0 - h, g.Y);
+        g.Steps(40);
+        Assert.True(g.OnGround && g.X > pole + 8);
+        g.Steps(100);
+        Assert.Equal("Shop", g.State);
     });
 
     [Fact]
-    public void Chapter_2_bitince_bilgi_ekrani_gelir_ve_bastan_baslanir() => Sta(() =>
+    public void Yeni_bolume_kucuk_baslanir() => Sta(() =>
     {
-        Assert.Equal(20, PixelGame.Levels.Length);
+        var g = new Game();
+        g.Call("EatMushroom");
+        FinishLevel(g, 0);
+        Assert.True(g.Big); // bölüm sonunda hâlâ büyük
+        g.Call("LeaveShop");
+        Assert.Equal(("Playing", 1, false), (g.State, g.Get<int>("_level"), g.Big));
+        g.Steps(10);
+        Assert.True(g.OnGround);
+        Assert.Equal(64.0, g.Y + 12);
+    });
+
+    private static Game AtBoss(int chapter)
+    {
+        var g = new Game();
+        int level = chapter * 10 + 9;
+        g.Set("_level", level);
+        g.Call("LoadLevel", level);
+        g.Set("_px", (g.Get<int>("_cols") - 28) * 8.0);
+        g.Set("_py", 52.0);
+        g.Steps(1);
+        Assert.True(g.Get<bool>("_arena"));
+        return g;
+    }
+
+    private static double BossGet(Game g, string name)
+    {
+        object b = g.Get<object>("_boss");
+        return Convert.ToDouble(b.GetType().GetField(name)!.GetValue(b));
+    }
+
+    [Fact]
+    public void Canavarda_kucuk_tilkiye_ara_ara_mantar_duser() => Sta(() =>
+    {
+        var g = AtBoss(0);
+        int Shrooms() => g.Get<System.Collections.ICollection>("_shrooms").Count;
+        g.Set("_invuln", 100000); // yalnızca mantarın zamanlaması sınanır
+        void Wait(int max) { for (int i = 0; i < max && !g.Big; i++) { g.Set("_px", g.Get<int>("_cols") * 8.0 - 200); g.Steps(1); foreach (var s in g.Get<System.Collections.IEnumerable>("_shrooms")) if ((double)s.GetType().GetField("Y")!.GetValue(s)! > 50) g.Set("_px", s.GetType().GetField("X")!.GetValue(s)!); } }
+        Wait(200);
+        Assert.True(g.Big); // küçük geldi: ilk mantar hemen
+        g.Steps(600);
+        Assert.Equal(0, Shrooms()); // büyükken düşmez
+        g.Set("_invuln", 0);
+        g.Call("Hurt", false);
+        Assert.False(g.Big);
+        g.Set("_invuln", 100000);
+        g.Steps(200);
+        Assert.Equal(0, Shrooms()); // hemen değil, bir süre sonra
+        Wait(300);
+        Assert.True(g.Big);
+    });
+
+    [Fact]
+    public void Canavar_yenilmeden_bayrak_cikmaz_yaninca_canavardan_surer() => Sta(() =>
+    {
+        var g = AtBoss(1);
+        g.Set("_invuln", 100000);
+        g.Set("_px", g.Get<int>("_flagCol") * 8.0 + 4);
+        g.Steps(1);
+        Assert.Equal("Playing", g.State);
+        g.Set("_invuln", 0);
+        g.Call("Hurt", false);
+        Assert.Equal("Dying", g.State);
+        g.Steps(103);
+        Assert.Equal("Playing", g.State);
+        Assert.True(g.Get<bool>("_arena"));
+        Assert.Equal(12, BossGet(g, "Hp"));
+
+        g.Set("_invuln", 100000);
+        for (int i = 0; i < 12; i++) { g.Call("DamageBoss", 1); g.Steps(41); }
+        g.Steps(100);
+        Assert.Null(g.Get<object?>("_boss"));
+        g.Set("_px", g.Get<int>("_flagCol") * 8.0);
+        g.Steps(1);
+        Assert.Equal("Clear", g.State);
+    });
+
+    /// <summary>Basit bir oyuncu: mantarı alır, uzaktan ateş eder, yaklaşan canavarın ve atışların üstünden atlar.
+    /// Küçük ve bıçaksız başlayıp her canavarı yenebilmeli; canavarlar Chapter'la zorlaşmalı.</summary>
+    [Fact]
+    public void Canavarlar_yenilebilir_ve_giderek_zorlasir() => Sta(() =>
+    {
+        var hits = new double[3];
+        var time = new double[3];
+        for (int ch = 0; ch < 3; ch++)
+        {
+            const int runs = 12;
+            for (int seed = 0; seed < runs; seed++)
+            {
+                var g = AtBoss(ch);
+                g.Steps(seed * 7); // farklı başlangıçlar
+                int frames = 0, hurt = 0, over = 0;
+                bool wasBig = g.Big;
+                for (; frames < 60 * 240 && g.Get<object?>("_boss") != null; frames++)
+                {
+                    if (g.State == "Dying") { hurt++; g.Steps(101); wasBig = false; continue; }
+                    double left = (g.Get<int>("_cols") - 29) * 8, right = g.Get<int>("_cols") * 8 - 8;
+                    double d = BossGet(g, "X") + 12 - (g.X + 4), goal = d > 0 ? g.X + d - 90 : g.X + d + 90;
+                    bool jump = Math.Abs(d) < 40 && g.OnGround;
+                    if (goal < left || goal > right) goal = g.X;
+                    if (g.OnGround) over = jump ? Math.Sign(d) : 0;
+                    foreach (var s in g.Get<System.Collections.IEnumerable>("_shrooms"))
+                        if (Math.Abs(d) > 50) goal = (double)s.GetType().GetField("X")!.GetValue(s)!;
+                    foreach (var s in g.Get<System.Collections.IEnumerable>("_bossShots"))
+                    {
+                        double sx = (double)s.GetType().GetField("X")!.GetValue(s)! - g.X, vx = (double)s.GetType().GetField("Vx")!.GetValue(s)!;
+                        if (sx * vx < 0 && Math.Abs(sx) < 26) jump = true;
+                    }
+                    foreach (var s in g.Get<System.Collections.IEnumerable>("_stalactites"))
+                    {
+                        double sx = (double)s.GetType().GetField("X")!.GetValue(s)! - g.X;
+                        if (Math.Abs(sx) < 12) goal = g.X + (g.X - 30 < left || sx < 0 && g.X + 30 < right ? 20 : -20); // sarkıtın altından çekilir
+                    }
+                    if (over != 0) goal = g.X + over * 60; // üstünden öbür yana: havadayken dönmez
+                    g.Key(Key.LeftShift, true);
+                    g.Key(Key.Right, goal > g.X + 3);
+                    g.Key(Key.Left, goal < g.X - 3);
+                    g.Key(Key.Up, jump || !g.OnGround && g.Get<double>("_pvy") < 0);
+                    if (Math.Abs(goal - g.X) <= 3) g.Set("_faceLeft", d < 0);
+                    if (frames % 15 == 0) g.Tap(Key.Space);
+                    g.Steps(1);
+                    if (wasBig && !g.Big && g.State == "Playing") hurt++;
+                    wasBig = g.Big;
+                }
+                Assert.True(g.Get<object?>("_boss") == null, $"canavar {ch + 1}, deneme {seed}: darbe {hurt}, can {(g.Get<object?>("_boss") == null ? 0 : BossGet(g, "Hp"))}");
+                hits[ch] += hurt / (double)runs;
+                time[ch] += frames / 60.0 / runs;
+            }
+            output.WriteLine($"canavar {ch + 1}: ortalama {time[ch]:0} sn, {hits[ch]:0.0} darbe");
+        }
+        Assert.True(hits[0] < hits[1] && hits[1] < hits[2], string.Join(" / ", hits));
+    });
+
+    [Fact]
+    public void Basilan_bulut_dokulur_ve_geri_gelir() => Sta(() =>
+    {
+        var g = new Game();
+        g.NoMobs();
+        var map = new char[10, 60];
+        for (int r = 0; r < 10; r++) for (int c = 0; c < 60; c++) map[r, c] = r >= 8 ? '#' : '.';
+        map[5, 10] = map[5, 11] = '~';
+        g.Set("_map", map);
+        g.Set("_cols", 60);
+        g.Set("_flagCol", 58);
+        g.Set("_px", 84.0);
+        g.Set("_py", 28.0);
+        g.Steps(10);
+        Assert.Equal(28.0, g.Y);
+        g.Steps(60);
+        Assert.Equal(('.', 52.0), (map[5, 10], g.Y));
+        g.Steps(200);
+        Assert.Equal('~', map[5, 10]);
+    });
+
+    [Fact]
+    public void Chapter_3_bitince_bilgi_ekrani_gelir_ve_bastan_baslanir() => Sta(() =>
+    {
+        Assert.Equal(30, PixelGame.Levels.Length);
         var g = new Game();
         g.Save.Coins = 7;
         g.Set("_level", 9);
@@ -289,6 +536,11 @@ public sealed class GamePlayTests(ITestOutputHelper output)
         Assert.Equal(("Playing", 10), (g.State, g.Get<int>("_level")));
 
         g.Set("_level", 19);
+        g.Call("OpenShop");
+        g.Call("LeaveShop"); // Chapter 2 bitti: Chapter 3 başlar
+        Assert.Equal(("Playing", 20), (g.State, g.Get<int>("_level")));
+
+        g.Set("_level", 29);
         g.Call("OpenShop");
         g.Call("LeaveShop");
         Assert.Equal("Won", g.State);
@@ -339,7 +591,7 @@ public sealed class GamePlayTests(ITestOutputHelper output)
         g.Call("OpenSelect");
         Assert.Equal(("Select", 12), (g.State, g.Get<int>("_selectSel")));
         g.Tap(Key.Right); // 13 kilitli: "Geri"
-        Assert.Equal(20, g.Get<int>("_selectSel"));
+        Assert.Equal(30, g.Get<int>("_selectSel"));
         g.Tap(Key.Enter);
         Assert.Equal(("Paused", 12), (g.State, g.Get<int>("_level"))); // geri: oyun olduğu gibi
         Assert.True(g.Big);
@@ -365,7 +617,7 @@ public sealed class GamePlayTests(ITestOutputHelper output)
         s.Finish(0, 16); // kaçırdıkları için dönülebilir
         Assert.Equal(16, s.Coins);
         for (int i = 1; i < PixelGame.Levels.Length; i++) s.Finish(i, 0);
-        Assert.Equal((0, 19), (s.Level, s.Unlocked));
+        Assert.Equal((0, 29), (s.Level, s.Unlocked));
         s.Finish(0, 16); // yeni tur
         Assert.Equal(32, s.Coins);
     }
@@ -375,6 +627,6 @@ public sealed class GamePlayTests(ITestOutputHelper output)
     {
         var s = new GameSave { Level = 50, Unlocked = 99, Taken = null! };
         s.Normalize();
-        Assert.Equal((19, 19, 0), (s.Level, s.Unlocked, s.Taken.Count));
+        Assert.Equal((29, 29, 0), (s.Level, s.Unlocked, s.Taken.Count));
     }
 }
