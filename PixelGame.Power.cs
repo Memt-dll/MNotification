@@ -5,7 +5,8 @@ namespace MNotification;
 // Mantarla büyüme, ateş, bıçak ve tilkinin (kıyafetleriyle) çizimi
 public sealed partial class PixelGame
 {
-    private const int SmallH = 12, BigH = 18;
+    // Büyükken de iki karelik (16 piksel) aralıklardan geçebilmeli; 1 piksel pay, zıplayarak girebilmek için
+    private const int SmallH = 12, BigH = 15;
 
     /// <summary>Kutudan çıkan, yerde ilerleyen mantar.</summary>
     private sealed class Shroom { public double X, Y, Vx = 0.6, Vy = -2.2; }
@@ -28,6 +29,9 @@ public sealed partial class PixelGame
         if (_big) return;
         _big = true;
         _py -= BigH - SmallH; // ayaklar yerinde kalır
+        // Havada, tavanın hemen altında büyürse kafası taşın içinde kalmasın
+        int head = Floor(_py / T);
+        if (Solid(Floor(_px / T), head) || Solid(Floor((_px + PW - 0.001) / T), head)) _py = (head + 1) * T;
         Puff(_px + 1, _py + 6, 0xFFE3A0);
     }
 
@@ -112,9 +116,10 @@ public sealed partial class PixelGame
         _shots.RemoveAll(s => s.Life <= 0 || s.X < _cam - 8 || s.X > _cam + W + 8 || s.Y > H);
     }
 
-    /// <summary>Alandaki ilk yaratığı devirir.</summary>
+    /// <summary>Alandaki ilk yaratığı devirir ya da canavarın canını azaltır.</summary>
     private bool HitMob(double x, double y, double w, double h, bool toLeft)
     {
+        if (HitBoss(x, y, w, h)) return true;
         foreach (var m in _mobs)
         {
             if (m.Dead || !m.Awake || !Overlap(x, y, w, h, m.X, m.Y, 8, 8)) continue;
@@ -166,7 +171,6 @@ public sealed partial class PixelGame
         "..o......o..",
         ".oOo....oOo.",
         ".oOOOOOOOOo.",
-        ".OOOOOOOOOO.",
         ".OOOOOOOKOO.",
         ".OOOOOOOKOO.",
         ".OOOOWWWWWWK",
@@ -177,7 +181,6 @@ public sealed partial class PixelGame
         "OOOOWWWWOOO.",
         "WOOOWWWWOOO.",
         "WW.OOOOOOO..",
-        "W..OOOOOOO..",
     };
     private static readonly string[][] BigFoxLegs =
     {
@@ -190,7 +193,7 @@ public sealed partial class PixelGame
     // Kıyafetler gövdenin üstüne çizilir (C ana renk, c gölge)
     private static readonly string[] SmallShirt = { "..CCCCCC..", "..cCCCCc..", "..cCCCCC.." };
     private static readonly string[] BigShirt =
-        { ".CCCCCCCCC..", ".CcCCCCCcC..", "..cCCCCCc...", "..cCCCCCCC..", "...CCCCCCC.." };
+        { ".CCCCCCCCC..", ".CcCCCCCcC..", "..cCCCCCc...", "...CCCCCCC.." };
     private static readonly string[] SmallBand = { ".RRRRRRRR.", "rr........" };
     private static readonly string[] BigBand = { ".RRRRRRRRRR.", "rr.........." };
 
@@ -201,10 +204,12 @@ public sealed partial class PixelGame
     private static readonly string[] CowboyHat = { "...BB.BB..", "...BBBBB..", "...bbbbb..", "BBBBBBBBBB" };
     private static readonly string[] CrownHat = { ".Y..Y..Y..", ".YY.Y.YY..", ".YYRYRYY..", ".yyyyyyy.." };
 
-    /// <summary>Tilkiyi verilen eşyalarla çizer; (x, y) çarpışma kutusunun sol üstüdür.</summary>
+    /// <summary>Tilkiyi verilen eşyalarla çizer; (x, y) çarpışma kutusunun sol üstüdür
+    /// (büyük tilkinin resmi kutudan 1 piksel uzundur).</summary>
     private void DrawFox(int x, int y, bool big, int legs, bool left, string outfit, string hat, bool knife, int slash)
     {
         int sx = big ? x - 2 : x - 1;
+        if (big) y--;
         var pal = FoxPal;
         int shirt = 0, shade = 0;
         switch (outfit)
@@ -214,12 +219,12 @@ public sealed partial class PixelGame
             case "armor": shirt = 0xFFD23F; shade = 0xC8901A; break;
         }
         DrawSprite(big ? BigFoxTop : FoxTop, pal, sx, y, left, false);
-        DrawSprite((big ? BigFoxLegs : FoxLegs)[legs], pal, sx, y + (big ? 15 : 10), left, false);
+        DrawSprite((big ? BigFoxLegs : FoxLegs)[legs], pal, sx, y + (big ? 13 : 10), left, false);
         if (outfit.Length > 0)
         {
             var cloth = new Dictionary<char, int> { ['C'] = shirt, ['c'] = shade, ['R'] = 0xD7263D, ['r'] = 0x9E1A2C };
-            DrawSprite(big ? BigShirt : SmallShirt, cloth, sx, y + (big ? 10 : 7), left, false);
-            if (outfit == "ninja") DrawSprite(big ? BigBand : SmallBand, cloth, sx, y + (big ? 3 : 2), left, false);
+            DrawSprite(big ? BigShirt : SmallShirt, cloth, sx, y + (big ? 9 : 7), left, false);
+            if (outfit == "ninja") DrawSprite(big ? BigBand : SmallBand, cloth, sx, y + 2, left, false);
         }
 
         int hx = big ? sx + 1 : sx, hy = big ? y + 1 : y;
@@ -228,7 +233,7 @@ public sealed partial class PixelGame
         else if (_snowy) DrawSprite(SantaHat, FoxPal, hx, hy - 2, left, false);
 
         if (!knife) return;
-        int hand = y + (big ? 12 : 8);
+        int hand = y + (big ? 11 : 8);
         if (slash > 0) DrawSprite(KnifeSlash, KnifePal, left ? x - 9 : x + PW, hand - 1, left, false);
         else DrawSprite(KnifeUp, KnifePal, left ? x - 2 : x + PW - 1, hand - 4, left, false);
     }
@@ -236,6 +241,7 @@ public sealed partial class PixelGame
     private void DrawPlayer(int cam)
     {
         int x = (int)Math.Round(_px) - cam, y = (int)Math.Round(_py);
+        if (_pole != Pole.None) { DrawPoleFox(x, y); return; }
         int legs = !_onGround || _state == State.Dying ? 3
             : Math.Abs(_pvx) > 0.1 ? 1 + (int)(_walkT / 6) % 2 : 0;
         if (_state == State.Dying && _pvy > 0)

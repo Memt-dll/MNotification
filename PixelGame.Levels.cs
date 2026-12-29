@@ -7,6 +7,7 @@ public sealed partial class PixelGame
     // Zorluk bölümle artar: çukurlar genişler, platformlar daralır, diken ve yaratık çoğalır; yaratıklar da hızlanır.
     // # zemin  = tuğla  ? yıldız kutusu  M mantar kutusu  m mantar  X taş  ^ diken  o altın  g böcek  h zıpzıp  @ başlangıç  F bayrak
     // j lavdan sıçrayan ateş topu  V düşen sarkıt (Chapter 2)
+    // ~ basınca dökülen bulut  k yarasa (Chapter 3)  B canavar
 
     /// <summary>Alttan yukarı kısa yazılan parça: son satır zemindir (iki satır kalınlıkta), üstte eksik satırlar boş sayılır.</summary>
     private static string[] C(params string[] rows) =>
@@ -341,7 +342,16 @@ public sealed partial class PixelGame
 
     internal const int LevelsPerChapter = 10;
     /// <summary>Bütün bölümler art arda: her Chapter <see cref="LevelsPerChapter"/> bölüm.</summary>
-    internal static readonly string[][][] Levels = Chapter1.Concat(Chapter2()).ToArray();
+    internal static readonly string[][][] Levels = Chapter1.Concat(Chapter2()).Concat(Chapter3()).Select(WithBoss).Select(OneMushroom).ToArray();
+
+    /// <summary>Bölümde yalnızca ilk mantar kalır; sonraki parçalardakiler altına, kutudakiler yıldız kutusuna döner.
+    /// (Parçalar birden çok bölümde kullanıldığından çizimde değil burada azaltılır.)</summary>
+    private static string[][] OneMushroom(string[][] chunks)
+    {
+        int first = Array.FindIndex(chunks, c => c.Any(row => row.Contains('m') || row.Contains('M')));
+        return chunks.Select((c, i) => i <= first ? c
+            : c.Select(row => row.Replace('m', 'o').Replace('M', '?')).ToArray()).ToArray();
+    }
 
     private static readonly Theme[] Chapter1Themes =
     {
@@ -366,5 +376,5 @@ public sealed partial class PixelGame
         // Kara kale
         new(0x0A0610, 0x3A1030, 0x0A0610, 0x3A1030, 0x2A1430, 0x180A20, 0x8A7A98, 0x40344E, 0x524660, 0x362C42, true, true, 0xD7263D),
     };
-    private static readonly Theme[] Themes = Chapter1Themes.Concat(Chapter2Themes()).ToArray();
+    private static readonly Theme[] Themes = Chapter1Themes.Concat(Chapter2Themes()).Concat(Chapter3Themes()).ToArray();
 }

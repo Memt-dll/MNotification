@@ -12,7 +12,7 @@ using static MNotification.Services.Loc;
 namespace MNotification;
 
 /// <summary>
-/// Oyun sekmesindeki küçük piksel platform oyunu: tilki kahraman, 2 × 10 bölüm (PixelGame.Levels.cs, PixelGame.Chapter2.cs). Ekran 240×80 piksellik bir
+/// Oyun sekmesindeki küçük piksel platform oyunu: tilki kahraman, 3 × 10 bölüm (PixelGame.Levels.cs, Chapter2.cs, Chapter3.cs), her Chapter sonunda canavar (Boss.cs). Ekran 240×80 piksellik bir
 /// bit eşleme olarak her karede yeniden çizilir; başlıkta 2 kat, oynarken seçilen kat (2–4) büyütülerek gösterilir. Yalnızca sekme açıkken
 /// çalışır (<see cref="Active"/>). Yılbaşı açıkken (<see cref="Snowy"/>) bölümler karlı olur.
 /// Çentik penceresi odak almadığından oyun sürerken tuşlar <see cref="GameKeyHook"/> ile yakalanır; başka bir
@@ -31,7 +31,8 @@ public sealed partial class PixelGame
     private sealed class Mob
     {
         public double X, Y, Vx, Vy;
-        public bool Hopper, OnGround, Awake, Dead, Flipped;
+        public double HomeX, HomeY; // yarasanın çevresinde salındığı yer
+        public bool Hopper, Flyer, OnGround, Awake, Dead, Flipped;
         public int Timer;
     }
 
@@ -507,12 +508,14 @@ public sealed partial class PixelGame
     private void StartLevel(int level)
     {
         _score = 0;
-        _big = false;
         EnterLevel(level);
     }
 
+    /// <summary>Her bölüme küçük tilkiyle başlanır.</summary>
     private void EnterLevel(int level)
     {
+        _big = false;
+        _bossReached = false;
         _level = level;
         LoadLevel(level);
         if (Save.Level != level)
@@ -540,6 +543,8 @@ public sealed partial class PixelGame
         _shots.Clear();
         _embers.Clear();
         _stalactites.Clear();
+        _crumbles.Clear();
+        ResetBoss();
         _cooldown = _slash = 0;
         _coins = 0;
         _levelScore = _score;
@@ -556,11 +561,20 @@ public sealed partial class PixelGame
                         _py = (r + 1) * T - PH;
                         ch = '.';
                         break;
+                    case 'k':
+                        _mobs.Add(new Mob { X = c * T, Y = r * T, HomeX = c * T, HomeY = r * T, Flyer = true, Timer = c * 17 });
+                        ch = '.';
+                        break;
+                    case 'B':
+                        int kind = index / LevelsPerChapter;
+                        _boss = new Boss { X = c * T, Y = FloorY - BossH, Kind = kind, Hp = BossKinds[kind].Hp };
+                        ch = '.';
+                        break;
                     case 'g' or 'h':
                         _mobs.Add(new Mob
                         {
                             X = c * T, Y = (r + 1) * T - 8, Hopper = ch == 'h',
-                            Vx = ch == 'g' ? -0.45 - Math.Min(index, 12) * 0.03 : 0, Timer = 30 + c % 40,
+                            Vx = ch == 'g' ? -0.45 - Toughness(index) * 0.03 : 0, Timer = 30 + c % 40,
                         });
                         ch = '.';
                         break;
@@ -589,6 +603,8 @@ public sealed partial class PixelGame
         _faceLeft = false;
         _coyote = _jumpBuf = 0;
         _bumpT = 0;
+        _pole = Pole.None;
+        _sway = 0;
         _cam = _lastCam = 0;
     }
 
@@ -720,6 +736,8 @@ public sealed partial class PixelGame
                 UpdateShrooms();
                 UpdateLavaHazards();
                 UpdateMobs();
+                UpdateBoss();
+                UpdateCrumbles();
                 UpdateBits();
                 UpdateCamera();
                 if (_bumpT > 0) _bumpT--;
@@ -732,12 +750,14 @@ public sealed partial class PixelGame
                 {
                     _score = _levelScore;
                     LoadLevel(_level);
+                    if (_bossReached) BackToBoss();
                     SetState(State.Playing);
-                    LevelBanner();
+                    if (!_bossReached) LevelBanner();
                 }
                 break;
             case State.Clear:
-                UpdatePlayer(true);
+                if (_pole != Pole.None) UpdatePole();
+                else UpdatePlayer(true);
                 UpdateBits();
                 UpdateCamera();
                 if (--_stateT <= 0) OpenShop();
@@ -757,6 +777,7 @@ public sealed partial class PixelGame
 
     private void UpdateCamera()
     {
+        if (_arena) { _cam += Math.Clamp(ArenaCol * T - _cam, -3, 3); return; }
         double target = _px + PW / 2.0 - W * 0.42;
         _cam = Math.Clamp(target, 0, Math.Max(0, _cols * T - W));
     }
@@ -836,11 +857,12 @@ public sealed partial class PixelGame
                 }
             }
 
-        if (_px + PW / 2.0 >= _flagCol * T + 3)
+        if (_boss == null && _px + PW / 2.0 >= _flagCol * T + 3)
         {
             _score += 500 + Math.Max(0, (Rows - 1 - Floor(_py / T))) * 100;
             _stateT = 140;
             _state = State.Clear;
+            GrabPole();
             Save.Finish(_level, _coins); // altınlar cüzdana, sonraki bölüm açılır
             _coins = 0;
             _saved();
@@ -886,7 +908,7 @@ public sealed partial class PixelGame
         for (int c = Floor(_px / T) - 1; c <= Floor((_px + PW - 0.001) / T) + 1; c++)
         {
             if (c < 0 || c >= _cols) continue;
-            if (!Solid(c, below) || _map[below, c] == '=' || _map[body, c] == '^') return;
+            if (!Solid(c, below) || _map[below, c] is '=' or '~' || _map[body, c] == '^') return;
         }
         _safeX = _px;
         _safeFeet = _py + PH;
@@ -908,32 +930,15 @@ public sealed partial class PixelGame
                 else continue;
             }
 
-            m.Vy = Math.Min(m.Vy + 0.25, 4.5);
-            if (m.Hopper)
+            if (m.Flyer)
             {
-                if (m.OnGround)
-                {
-                    m.Vx = 0;
-                    if (--m.Timer <= 0)
-                    {
-                        m.Vy = -3.6;
-                        m.Vx = (_px < m.X ? -1 : 1) * (0.7 + Math.Min(_level, 12) * 0.03);
-                        m.Timer = 55 - Math.Min(_level, 10) * 3 + _rnd.Next(40);
-                    }
-                }
+                m.Timer++;
+                double x = m.HomeX + 26 * Math.Sin(m.Timer * 0.03);
+                m.Vx = x - m.X;
+                m.X = x;
+                m.Y = m.HomeY + 5 * Math.Sin(m.Timer * 0.08);
             }
-            else if (m.OnGround)
-            {
-                // Uçurumun kenarında geri döner
-                int ahead = Floor((m.Vx > 0 ? m.X + 8.5 : m.X - 0.5) / T);
-                if (!Solid(ahead, Floor((m.Y + 9) / T))) m.Vx = -m.Vx;
-            }
-
-            double vx = m.Vx;
-            m.X += m.Vx;
-            if (CollideX(ref m.X, ref m.Vx, m.Y, 8, 8)) m.Vx = -vx;
-            m.Y += m.Vy;
-            m.OnGround = CollideY(ref m.Y, ref m.Vy, m.X, 8, 8, out _, out _) == 1;
+            else MoveMob(m);
             if (m.Y > H + 8) { m.Dead = true; m.Timer = 0; continue; }
 
             if (_state == State.Playing && Overlap(_px, _py, PW, PH, m.X + 1, m.Y + 1, 6, 7))
@@ -941,6 +946,7 @@ public sealed partial class PixelGame
                 if (_pvy > 0 && _py + PH - m.Y < 8)
                 {
                     m.Dead = true;
+                    m.Flipped = m.Flyer; // ezilen yarasa düşer
                     m.Timer = 30;
                     _pvy = _jumpHeld ? -4.4 : -2.8;
                     _jumping = _jumpHeld;
@@ -950,6 +956,36 @@ public sealed partial class PixelGame
             }
         }
         _mobs.RemoveAll(m => m.Dead && (m.Flipped ? m.Y > H + 16 : m.Timer <= 0));
+    }
+
+    private void MoveMob(Mob m)
+    {
+        m.Vy = Math.Min(m.Vy + 0.25, 4.5);
+        if (m.Hopper)
+        {
+            if (m.OnGround)
+            {
+                m.Vx = 0;
+                if (--m.Timer <= 0)
+                {
+                    m.Vy = -3.6;
+                    m.Vx = (_px < m.X ? -1 : 1) * (0.7 + Toughness(_level) * 0.03);
+                    m.Timer = 55 - Math.Min(_level, 10) * 3 + _rnd.Next(40);
+                }
+            }
+        }
+        else if (m.OnGround)
+        {
+            // Uçurumun kenarında geri döner
+            int ahead = Floor((m.Vx > 0 ? m.X + 8.5 : m.X - 0.5) / T);
+            if (!Solid(ahead, Floor((m.Y + 9) / T))) m.Vx = -m.Vx;
+        }
+
+        double vx = m.Vx;
+        m.X += m.Vx;
+        if (CollideX(ref m.X, ref m.Vx, m.Y, 8, 8)) m.Vx = -vx;
+        m.Y += m.Vy;
+        m.OnGround = CollideY(ref m.Y, ref m.Vy, m.X, 8, 8, out _, out _) == 1;
     }
 
     private void UpdateBits()
@@ -1014,7 +1050,7 @@ public sealed partial class PixelGame
     private static bool Overlap(double ax, double ay, double aw, double ah, double bx, double by, double bw, double bh) =>
         ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
 
-    private static bool IsSolid(char ch) => ch is '#' or '=' or '?' or 'M' or 'U' or 'X';
+    private static bool IsSolid(char ch) => ch is '#' or '=' or '?' or 'M' or 'U' or 'X' or '~';
 
     private bool Solid(int c, int r)
     {
@@ -1131,16 +1167,19 @@ public sealed partial class PixelGame
                 if (ch == '.') continue;
                 int sx = c * T - cam, sy = r * T;
                 if (c == _bumpC && r == _bumpR && _bumpT > 0) sy -= (int)Math.Round(Math.Sin(_bumpT / 8.0 * Math.PI) * 3);
-                DrawTile(ch, c, r, sx, sy);
+                if (ch == '~') DrawCloudTile(c, sx + CrumbleShake(c, r), sy);
+                else DrawTile(ch, c, r, sx, sy);
             }
 
-        DrawFlag(cam);
+        if (_boss == null) DrawFlag(cam);
+        DrawBoss(cam);
 
         foreach (var m in _mobs)
         {
             int sx = (int)Math.Round(m.X) - cam, sy = (int)Math.Round(m.Y);
             if (sx < -10 || sx > W + 2) continue;
-            if (m.Hopper)
+            if (m.Flyer) DrawSprite(BatFrames[_frame / 8 % 2], BatPal, sx, sy, false, m.Flipped);
+            else if (m.Hopper)
             {
                 var spr = m.Dead && !m.Flipped ? SlimeSquat : !m.OnGround ? SlimeTall : m.Timer < 10 ? SlimeSquat : Slime;
                 DrawSprite(spr, SlimePal, sx, sy, m.Vx > 0, m.Flipped);
@@ -1153,7 +1192,7 @@ public sealed partial class PixelGame
             }
         }
 
-        if (th.Lava) DrawLavaHazards(cam);
+        DrawLavaHazards(cam);
         DrawPowers(cam);
         // Dokunulmazken yanıp söner
         if (_state != State.Title && !(_state == State.Playing && _invuln > 0 && _frame / 4 % 2 == 0)) DrawPlayer(cam);
@@ -1302,12 +1341,10 @@ public sealed partial class PixelGame
 
     private void DrawFlag(int cam)
     {
-        int x = _flagCol * T + 3 - cam;
+        int x = PoleX - cam;
         if (x < -10 || x > W + 10) return;
         int top = _flagRow * T;
-        int groundY = 64;
-        for (int r = _flagRow; r < Rows; r++)
-            if (Solid(_flagCol, r)) { groundY = r * T; break; }
+        int groundY = PoleBottom;
         FillRect(x, top, 2, groundY - top, 0xDDE2EA);
         FillRect(x + 1, top, 1, groundY - top, 0x9AA2B0);
         FillRect(x - 1, top - 3, 4, 3, 0xF2C84B);
@@ -1362,12 +1399,13 @@ public sealed partial class PixelGame
         int h = rows.Length;
         for (int r = 0; r < h; r++)
         {
+            int dx = _swayY != 0 ? SwayAt(y + r) : 0;
             string row = rows[flipV ? h - 1 - r : r];
             int w = row.Length;
             for (int c = 0; c < w; c++)
             {
                 char ch = row[flipH ? w - 1 - c : c];
-                if (ch != '.' && pal.TryGetValue(ch, out int col)) Put(x + c, y + r, col);
+                if (ch != '.' && pal.TryGetValue(ch, out int col)) Put(x + dx + c, y + r, col);
             }
         }
     }
