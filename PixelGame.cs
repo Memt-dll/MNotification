@@ -23,7 +23,7 @@ public sealed partial class PixelGame
     private const int W = 240, H = 80, T = 8, Rows = 10, PW = 8;
     private const double Dt = 1.0 / 60;
 
-    private enum State { Title, Playing, Paused, Dying, Clear, Shop, Won }
+    private enum State { Title, Playing, Paused, Dying, Clear, Shop, Select, Won }
 
     private sealed record Theme(int SkyTop, int SkyBottom, int SnowSkyTop, int SnowSkyBottom,
         int HillFar, int HillNear, int Grass, int GrassDark, int Dirt, int DirtDark, bool Night, bool Stone, int Flag, bool Lava = false);
@@ -162,7 +162,8 @@ public sealed partial class PixelGame
     private readonly Grid _root;
     private readonly WriteableBitmap _bmp;
     private readonly int[] _pix = new int[W * H];
-    private readonly Border _msgBox, _restartBtn;
+    private readonly Border _msgBox, _mainBtn, _pickBtn;
+    private readonly TextBlock _mainText;
     private readonly TextBlock _msg, _sub;
     private readonly Run _hLevel = new(), _hCoins = new(), _hScore = new();
     private readonly Stopwatch _sw = Stopwatch.StartNew();
@@ -172,7 +173,7 @@ public sealed partial class PixelGame
 
     private State _state = State.Title;
     private int _stateT, _bannerT, _frame;
-    // _coins: bu bölümde toplanan; bölüm bitince cüzdana (GameSave.Coins) geçer, yanınca sıfırlanır
+    // _coins: bu bölümde toplanan; bölüm bitince bu turda alınmamış kısmı cüzdana (GameSave.Finish) geçer, yanınca sıfırlanır
     private int _level, _score, _levelScore, _coins;
     private readonly Image _hShroom;
 
@@ -245,7 +246,7 @@ public sealed partial class PixelGame
     /// <summary>Klavye odağını alacak öğe.</summary>
     public IInputElement Surface => _root;
     /// <summary>Oyun sürüyor (ya da duraklatılmış değil): panel fare dışarı çıksa da açık kalsın.</summary>
-    public bool InPlay => _state is State.Playing or State.Dying or State.Clear || _state == State.Shop && !_shopIdle;
+    public bool InPlay => _state is State.Playing or State.Dying or State.Clear || _state is State.Shop or State.Select && !_shopIdle;
 
     /// <param name="save">Altınlar ve eşyalar; verilmezse yalnızca bellekte tutulur.</param>
     /// <param name="saved">Altın ya da eşyalar değişti: dosyaya yazılmalı.</param>
@@ -297,19 +298,14 @@ public sealed partial class PixelGame
         var stack = new StackPanel();
         stack.Children.Add(_msg);
         stack.Children.Add(_sub);
-        _restartBtn = new Border
-        {
-            Child = new TextBlock { Text = L("En baştan başla"), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White },
-            Background = new SolidColorBrush(Color.FromRgb(0xD8, 0x4A, 0x24)), CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(14, 3, 14, 4), Margin = new Thickness(0, 8, 0, 1), HorizontalAlignment = HorizontalAlignment.Center,
-            Visibility = Visibility.Collapsed,
-        };
-        _restartBtn.MouseLeftButtonDown += (_, e) =>
-        {
-            e.Handled = true;
-            Press();
-        };
-        stack.Children.Add(_restartBtn);
+        _mainText = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
+        _mainBtn = MessageButton(_mainText, Color.FromRgb(0xD8, 0x4A, 0x24), Press);
+        _pickBtn = MessageButton(new TextBlock { Text = L("Bölüm seç"), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White },
+            Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF), OpenSelect);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        buttons.Children.Add(_mainBtn);
+        buttons.Children.Add(_pickBtn);
+        stack.Children.Add(buttons);
         _msgBox = new Border
         {
             Child = stack, Background = new SolidColorBrush(Color.FromArgb(0xC8, 0x10, 0x10, 0x1C)), CornerRadius = new CornerRadius(10),
@@ -333,6 +329,7 @@ public sealed partial class PixelGame
         };
         _root.Children.Add(zoomBtn);
         BuildShop();
+        BuildSelect();
         host.Children.Add(_root);
 
         _root.MouseLeftButtonDown += (_, e) =>
@@ -351,7 +348,8 @@ public sealed partial class PixelGame
             });
 
         _hook = new GameKeyHook(OnKey);
-        LoadLevel(0);
+        _level = Save.Level;
+        LoadLevel(_level);
         SetState(State.Title);
         Draw();
     }
@@ -408,7 +406,7 @@ public sealed partial class PixelGame
     {
         ClearKeys();
         if (_state == State.Playing) SetState(State.Paused);
-        else if (_state == State.Shop)
+        else if (_state is State.Shop or State.Select)
         {
             _shopIdle = true;
             UpdateHook();
@@ -440,6 +438,17 @@ public sealed partial class PixelGame
                 case Key.Up or Key.W or Key.Z: _jumpHeld = false; return true;
                 case Key.Space or Key.Enter or Key.P or Key.Down or Key.S: return true;
                 default: return false;
+            }
+        }
+        if (_state == State.Select && !_shopIdle)
+        {
+            switch (key)
+            {
+                case Key.Left or Key.A: MoveLevelSelection(-1); return true;
+                case Key.Right or Key.D: MoveLevelSelection(1); return true;
+                case Key.Up or Key.W: MoveLevelSelection(-LevelsPerChapter); return true;
+                case Key.Down or Key.S: MoveLevelSelection(LevelsPerChapter); return true;
+                case Key.Space or Key.Enter: if (!repeat) UseLevelSelection(); return true;
             }
         }
         if (_state == State.Shop && !_shopIdle)
@@ -486,19 +495,31 @@ public sealed partial class PixelGame
     {
         switch (_state)
         {
-            case State.Title or State.Won: NewGame(); break;
+            case State.Title: StartLevel(Save.Level); break;
+            case State.Won: StartLevel(0); break;
             case State.Paused: SetState(State.Playing); break;
         }
     }
 
     // ================================================================ akış
 
-    private void NewGame()
+    /// <summary>Yeni oyun: verilen bölümden, küçük tilkiyle ve sıfır puanla.</summary>
+    private void StartLevel(int level)
     {
         _score = 0;
         _big = false;
-        _level = 0;
-        LoadLevel(0);
+        EnterLevel(level);
+    }
+
+    private void EnterLevel(int level)
+    {
+        _level = level;
+        LoadLevel(level);
+        if (Save.Level != level)
+        {
+            Save.Level = level; // "Devam et" buradan sürer
+            _saved();
+        }
         SetState(State.Playing);
         LevelBanner();
     }
@@ -577,17 +598,23 @@ public sealed partial class PixelGame
         _state = s;
         UpdateHook();
         if (s == State.Playing && _active) SetEnlarged(true);
-        _restartBtn.Visibility = s == State.Won ? Visibility.Visible : Visibility.Collapsed;
-        _msgBox.IsHitTestVisible = s == State.Won; // yalnızca düğme için
+        bool buttons = s == State.Won || Save.Unlocked > 0 && s is State.Title or State.Paused;
+        _mainBtn.Visibility = _pickBtn.Visibility = buttons ? Visibility.Visible : Visibility.Collapsed;
+        _msgBox.IsHitTestVisible = buttons;
+        _mainText.Text = s == State.Won ? L("En baştan başla")
+            : s == State.Title && Save.Level == 0 ? L("Başla")
+            : s == State.Title ? L("Devam et") + " · " + LevelName(Save.Level)
+            : L("Devam et");
+        _select.Visibility = s == State.Select ? Visibility.Visible : Visibility.Collapsed;
         _shop.Visibility = s == State.Shop ? Visibility.Visible : Visibility.Collapsed;
         switch (s)
         {
             case State.Title:
-                ShowMsg(L("Tilki Koşusu"), L("Başlamak için tıkla") + "\n" + L("← → yürü · ↑ zıpla · Shift koş · Boşluk ateş · Esc kapat")
+                ShowMsg(L("Tilki Koşusu"), (buttons ? "" : L("Başlamak için tıkla") + "\n") + L("← → yürü · ↑ zıpla · Shift koş · Boşluk ateş · Esc kapat")
                     + "\n" + L("Mantar ye: büyü ve ateş et · Altınlar bölüm sonunda dükkânda geçer"));
                 break;
             case State.Paused:
-                ShowMsg(L("Duraklatıldı"), L("Devam etmek için tıkla"));
+                ShowMsg(L("Duraklatıldı"), buttons ? LevelName(_level) : L("Devam etmek için tıkla"));
                 break;
             case State.Won:
                 ShowMsg(L("Tebrikler, oyun bitti!"), L("Şimdilik bu kadar. Yeni bölümleri bekleyiniz.") + "\n" + L("Puan: {0}", _score));
@@ -596,6 +623,24 @@ public sealed partial class PixelGame
                 if (_bannerT <= 0) _msgBox.Visibility = Visibility.Collapsed;
                 break;
         }
+    }
+
+    private static string LevelName(int level) =>
+        L("Chapter {0}", level / LevelsPerChapter + 1) + " · " + L("Bölüm {0}", level % LevelsPerChapter + 1);
+
+    private static Border MessageButton(TextBlock text, Color back, Action click)
+    {
+        var b = new Border
+        {
+            Child = text, Background = Frozen(back), CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(14, 3, 14, 4), Margin = new Thickness(3, 8, 3, 1), Visibility = Visibility.Collapsed,
+        };
+        b.MouseLeftButtonDown += (_, e) =>
+        {
+            e.Handled = true;
+            click();
+        };
+        return b;
     }
 
     private void ShowMsg(string title, string sub)
@@ -613,7 +658,7 @@ public sealed partial class PixelGame
     private void LevelBanner()
     {
         int n = _level % LevelsPerChapter + 1;
-        Banner(n == 1 ? L("Chapter {0}", Chapter) + " · " + (Chapter == 1 ? L("Tilki Koşusu") : L("Ateş Mağarası")) : L("Bölüm {0}", n));
+        Banner(n == 1 ? L("Chapter {0}", Chapter) + " · " + ChapterName(Chapter) : L("Bölüm {0}", n));
     }
 
     private void Banner(string text, int frames = 80)
@@ -796,7 +841,7 @@ public sealed partial class PixelGame
             _score += 500 + Math.Max(0, (Rows - 1 - Floor(_py / T))) * 100;
             _stateT = 140;
             _state = State.Clear;
-            Save.Coins += _coins; // altınlar cüzdana
+            Save.Finish(_level, _coins); // altınlar cüzdana, sonraki bölüm açılır
             _coins = 0;
             _saved();
             Banner(_level % LevelsPerChapter == LevelsPerChapter - 1 ? L("Chapter {0} tamam!", Chapter) : L("Bölüm tamam!"), 120);
@@ -1281,7 +1326,7 @@ public sealed partial class PixelGame
     private void UpdateHud()
     {
         Set(_hLevel, L("Chapter {0}", Chapter) + $" · {_level % LevelsPerChapter + 1}/{LevelsPerChapter}");
-        Set(_hCoins, (Save.Coins + _coins).ToString());
+        Set(_hCoins, (Save.Coins + Math.Max(0, _coins - Save.TakenAt(_level))).ToString());
         _hShroom.Opacity = _big ? 1 : 0.3;
         Set(_hScore, _score.ToString("D5"));
 

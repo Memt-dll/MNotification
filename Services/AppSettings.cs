@@ -114,7 +114,7 @@ public sealed class AppSettings
     public bool ShowPet { get; set; } = true;
     /// <summary>Oyun sekmesinde oynarken oyun alanının büyütme katı (2, 3 ya da 4); ekrana sığmazsa küçülür.</summary>
     public int GameZoom { get; set; } = PixelGame.MaxZoom;
-    /// <summary>Oyundaki altınlar ve satın alınan eşyalar.</summary>
+    /// <summary>Oyundaki altınlar, satın alınan eşyalar ve gelinen bölüm.</summary>
     public GameSave Game { get; set; } = new();
     /// <summary>Çentiğin kenarında yılbaşı ışıkları ve sağ üstte süslü küçük bir çam ağacı.</summary>
     public bool ShowXmas { get; set; } = true;
