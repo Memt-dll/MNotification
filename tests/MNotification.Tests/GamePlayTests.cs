@@ -12,11 +12,12 @@ public sealed class GamePlayTests(ITestOutputHelper output)
 
     private sealed class Game
     {
-        private readonly PixelGame _g = new(new Grid());
+        private readonly PixelGame _g;
         public GameSave Save => Get<Func<GameSave>>("_getSave")();
 
-        public Game()
+        public Game(GameSave? save = null, Action? saved = null)
         {
+            _g = save == null ? new(new Grid()) : new(new Grid(), () => save, saved);
             Set("_rnd", new Random(1)); // yaratıkların zamanlaması her çalıştırmada aynı olsun
             Call("Press");
         }
@@ -299,4 +300,81 @@ public sealed class GamePlayTests(ITestOutputHelper output)
     [Fact]
     public void Ilk_bolumun_altini_hicbir_esyaya_yetmez() => Assert.All(PixelGame.ShopItems, item =>
         Assert.True(item.Price > PixelGame.Levels[0].SelectMany(c => c).Sum(row => row.Count(ch => ch is 'o' or '?'))));
+
+    private static void FinishLevel(Game g, int coins)
+    {
+        g.NoMobs();
+        for (int i = 0; i < coins; i++) g.Call("AddCoin");
+        g.Set("_px", g.Get<int>("_flagCol") * 8.0);
+        g.Steps(1);
+        Assert.Equal("Clear", g.State);
+        g.Steps(140);
+        Assert.Equal("Shop", g.State);
+    }
+
+    [Fact]
+    public void Kalinan_bolum_saklanir_ve_devam_et_oradan_surer() => Sta(() =>
+    {
+        var save = new GameSave();
+        int written = 0;
+        var g = new Game(save, () => written++);
+        FinishLevel(g, 3);
+        Assert.Equal((1, 1, 3), (save.Level, save.Unlocked, save.Coins)); // dükkândayken kapansa da sıradaki bölüm
+        Assert.True(written > 0);
+
+        var json = System.Text.Json.JsonSerializer.Serialize(save);
+        var loaded = System.Text.Json.JsonSerializer.Deserialize<GameSave>(json)!;
+        loaded.Normalize();
+        var again = new Game(loaded); // uygulama yeniden açıldı, "Devam et"
+        Assert.Equal(("Playing", 1), (again.State, again.Get<int>("_level")));
+    });
+
+    [Fact]
+    public void Yalnizca_acilan_bolumler_secilir() => Sta(() =>
+    {
+        var g = new Game(new GameSave { Unlocked = 12, Level = 12 });
+        Assert.Equal(12, g.Get<int>("_level"));
+        g.Call("EatMushroom");
+        g.Tap(Key.P);
+        g.Call("OpenSelect");
+        Assert.Equal(("Select", 12), (g.State, g.Get<int>("_selectSel")));
+        g.Tap(Key.Right); // 13 kilitli: "Geri"
+        Assert.Equal(20, g.Get<int>("_selectSel"));
+        g.Tap(Key.Enter);
+        Assert.Equal(("Paused", 12), (g.State, g.Get<int>("_level"))); // geri: oyun olduğu gibi
+        Assert.True(g.Big);
+
+        g.Call("OpenSelect");
+        g.Set("_selectSel", 13);
+        g.Call("UseLevelSelection");
+        Assert.Equal("Select", g.State); // kilitli bölüm açılmaz
+        g.Set("_selectSel", 12);
+        g.Tap(Key.Up);
+        g.Tap(Key.Space);
+        Assert.Equal(("Playing", 2, false), (g.State, g.Get<int>("_level"), g.Big));
+        Assert.Equal((2, 12), (g.Save.Level, g.Save.Unlocked)); // açılanlar açık kalır
+    });
+
+    [Fact]
+    public void Ayni_bolumun_altini_bir_turda_iki_kez_kazanilmaz()
+    {
+        var s = new GameSave();
+        s.Finish(0, 10);
+        s.Finish(0, 10);
+        Assert.Equal(10, s.Coins);
+        s.Finish(0, 16); // kaçırdıkları için dönülebilir
+        Assert.Equal(16, s.Coins);
+        for (int i = 1; i < PixelGame.Levels.Length; i++) s.Finish(i, 0);
+        Assert.Equal((0, 19), (s.Level, s.Unlocked));
+        s.Finish(0, 16); // yeni tur
+        Assert.Equal(32, s.Coins);
+    }
+
+    [Fact]
+    public void Bozuk_ilerleme_duzeltilir()
+    {
+        var s = new GameSave { Level = 50, Unlocked = 99, Taken = null! };
+        s.Normalize();
+        Assert.Equal((19, 19, 0), (s.Level, s.Unlocked, s.Taken.Count));
+    }
 }

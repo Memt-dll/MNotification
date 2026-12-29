@@ -19,6 +19,27 @@ public sealed class GameSave
     public string Hat { get; set; } = "";
     /// <summary>Bıçak elde mi.</summary>
     public bool Knife { get; set; }
+    /// <summary>"Devam et" ile açılacak bölüm (0'dan başlar).</summary>
+    public int Level { get; set; }
+    /// <summary>Açılan en ileri bölüm.</summary>
+    public int Unlocked { get; set; }
+    /// <summary>Bu turda her bölümden alınan en çok altın (-1 = bitirilmedi). Aynı altın bir turda iki kez kazanılmaz;
+    /// bütün bölümler bitince yeni tur başlar ve altınlar yerine gelir.</summary>
+    public List<int> Taken { get; set; } = new();
+
+    internal int TakenAt(int level) => level < Taken.Count ? Math.Max(0, Taken[level]) : 0;
+
+    /// <summary>Bölüm bitti: yeni altınları cüzdana ekler, sonraki bölümü açar.</summary>
+    internal void Finish(int level, int coins)
+    {
+        int count = PixelGame.Levels.Length;
+        while (Taken.Count < count) Taken.Add(-1);
+        Coins += Math.Max(0, coins - TakenAt(level));
+        Taken[level] = Math.Max(Taken[level], coins);
+        if (Taken.All(t => t >= 0)) Taken.Clear();
+        Unlocked = Math.Max(Unlocked, Math.Min(level + 1, count - 1));
+        Level = level + 1 < count ? level + 1 : 0; // oyun bitti: baştan
+    }
 
     /// <summary>Dosyadan gelen değerleri düzeltir: bilinmeyen ya da satın alınmamış eşya giyilemez.</summary>
     internal void Normalize()
@@ -28,6 +49,9 @@ public sealed class GameSave
         if (!Wearable(Outfit, PixelGame.Slot.Outfit)) Outfit = "";
         if (!Wearable(Hat, PixelGame.Slot.Hat)) Hat = "";
         Knife &= Owned.Contains("knife");
+        Unlocked = Math.Clamp(Unlocked, 0, PixelGame.Levels.Length - 1);
+        Level = Math.Clamp(Level, 0, Unlocked);
+        Taken = (Taken ?? new()).Take(PixelGame.Levels.Length).Select(t => Math.Clamp(t, -1, 999)).ToList();
     }
 
     private bool Wearable(string? id, PixelGame.Slot slot) =>
@@ -40,7 +64,8 @@ public sealed partial class PixelGame
     internal enum Slot { Outfit, Hat, Knife }
     internal sealed record ShopItem(string Id, string Name, int Price, Slot Slot);
 
-    // Oyunun tamamında en çok 168 altın var (1. bölümde 16): ilk eşya 2-3 bölümde, hepsi birkaç turda alınabilir
+    // Oyunun tamamında en çok 168 altın var (1. bölümde 16): ilk eşya 2-3 bölümde, hepsi birkaç turda alınabilir.
+    // Bölüm seçerek kolay bölümden altın kasılamaz (GameSave.Taken)
     internal static readonly ShopItem[] ShopItems =
     {
         new("sweater", "Mavi kazak", 25, Slot.Outfit),
@@ -60,7 +85,7 @@ public sealed partial class PixelGame
     private Border _nextBtn = null!;
     private readonly List<(Border Card, Image Icon, TextBlock Info, Border Bar)> _cards = new();
     private int _shopSel; // seçili kart; ShopItems.Length = "Devam" düğmesi
-    /// <summary>Dükkân açıkken kullanıcı başka pencereye geçti: tıklayana kadar tuşlar yakalanmaz.</summary>
+    /// <summary>Dükkân ya da bölüm seçme ekranı açıkken kullanıcı başka pencereye geçti: tıklayana kadar tuşlar yakalanmaz.</summary>
     private bool _shopIdle;
 
     private static readonly Brush CardBack = Frozen(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
@@ -106,7 +131,7 @@ public sealed partial class PixelGame
                 Margin = new Thickness(0, 2, 0, 1), HorizontalAlignment = HorizontalAlignment.Center,
             };
             stack.Children.Add(track);
-            var card = Selectable(stack, index);
+            var card = Selectable(stack, () => UseShopCard(index));
             card.Width = 70;
             card.Padding = new Thickness(1, 2, 1, 3);
             row.Children.Add(card);
@@ -114,7 +139,7 @@ public sealed partial class PixelGame
         }
 
         _shopNext = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
-        _nextBtn = Selectable(_shopNext, ShopItems.Length);
+        _nextBtn = Selectable(_shopNext, () => UseShopCard(ShopItems.Length));
         _nextBtn.Padding = new Thickness(14, 2, 14, 3);
         _nextBtn.Margin = new Thickness(0, 5, 0, 0);
         _nextBtn.HorizontalAlignment = HorizontalAlignment.Center;
@@ -134,7 +159,13 @@ public sealed partial class PixelGame
 
     private const double BarWidth = 54;
 
-    private Border Selectable(UIElement child, int index)
+    private void UseShopCard(int index)
+    {
+        _shopSel = index;
+        UseShopSelection();
+    }
+
+    private Border Selectable(UIElement child, Action use)
     {
         var b = new Border
         {
@@ -145,13 +176,12 @@ public sealed partial class PixelGame
         {
             e.Handled = true;
             WakeShop();
-            _shopSel = index;
-            UseShopSelection();
+            use();
         };
         return b;
     }
 
-    /// <summary>Kullanıcı dükkâna döndü: tuşlar yeniden oyuna gelsin.</summary>
+    /// <summary>Kullanıcı dükkâna / bölüm seçmeye döndü: tuşlar yeniden oyuna gelsin.</summary>
     private void WakeShop()
     {
         _shopIdle = false;
@@ -251,9 +281,6 @@ public sealed partial class PixelGame
     private void LeaveShop()
     {
         if (_level >= Levels.Length - 1) { SetState(State.Won); return; }
-        _level++;
-        LoadLevel(_level);
-        SetState(State.Playing);
-        LevelBanner();
+        EnterLevel(_level + 1);
     }
 }
