@@ -87,8 +87,11 @@ public partial class MainWindow : Window
 
         _pet = new PanelPet(PetLayer, TabPill, Island);
         _xmas = new XmasDecor(XmasLayer, XmasWrapLayer, SantaLayer, Island);
-        _game = new PixelGame(GamePanel);
+        _game = new PixelGame(GamePanel, () => _settings.Game, _settings.Save);
         _game.EscapePressed += () => SetMode(Mode.Compact);
+        _game.EnlargedChanged += SyncGameSize;
+        _game.ZoomClicked += CycleGameZoom;
+        _windowShrinkTimer = MakeTimer(420, () => { _windowZoom = _panelZoom; ApplyLayout(); });
         // Oyun tuşları pencere düzeyinde yakalanır: etkinleşme sırasında odak oyun alanından kayabiliyor
         PreviewKeyDown += (_, e) =>
         {
@@ -203,8 +206,9 @@ public partial class MainWindow : Window
             _hwnd = new WindowInteropHelper(this).Handle;
             Native.MakeToolWindow(_hwnd);
             ApplyLayout(); // gösterilmeden önce doğru ekrana yerleş
+            SyncGameSize();
         };
-        DpiChanged += (_, _) => Dispatcher.InvokeAsync(PositionWindow, DispatcherPriority.Background);
+        DpiChanged += (_, _) => Dispatcher.InvokeAsync(() => { ApplyLayout(); SyncGameSize(); }, DispatcherPriority.Background);
         Loaded += (_, _) => Init();
         Closed += (_, _) => Detach();
     }
@@ -334,6 +338,7 @@ public partial class MainWindow : Window
         if (_closed) return;
         ApplyPet();
         ApplyLayout();
+        SyncGameSize();
         ApplyFont();
         ApplyShape();
         ApplyPlayerStyle();
@@ -435,8 +440,9 @@ public partial class MainWindow : Window
     {
         double s = Math.Clamp(_settings.Scale, AppSettings.MinScale, AppSettings.MaxScale);
         Root.LayoutTransform = Math.Abs(s - 1) < 0.001 ? Transform.Identity : new ScaleTransform(s, s);
-        Width = BaseWidth * s;
-        Height = (BaseHeight + (IsRetro ? RetroPlaylistExtra : 0)) * s; // retro modda çalma listesine yer
+        Width = (BaseWidth + GamePanelWidth(WidestGameZoom) - ExpandedWidth) * s;
+        // Retro modda çalma listesine, büyük oyunda oyun alanına yer (ikisi aynı anda görünmez)
+        Height = (BaseHeight + Math.Max(IsRetro ? RetroPlaylistExtra : 0, GameExtraHeight(_windowZoom))) * s;
         PositionWindow();
     }
 
@@ -474,7 +480,7 @@ public partial class MainWindow : Window
         (double w, double h, double r, FrameworkElement view) = m switch
         {
             // Üstteki boşluk, sekme şeridinin üstünde gezinen karakterin yeri (boyuna göre)
-            Mode.Expanded => (ExpandedWidth, PetTopSpace() + ExpandedContentAndBottom + RetroExtraHeight(), 30d, (FrameworkElement)ExpandedView),
+            Mode.Expanded => (GamePanelWidth(_panelZoom), PetTopSpace() + ExpandedContentAndBottom + RetroExtraHeight() + GameExtraHeight(_panelZoom), 30d, (FrameworkElement)ExpandedView),
             Mode.Peek => (384d, PeekLevel.Visibility == Visibility.Visible ? 74d : 66d, 24d, (FrameworkElement)PeekView),
             _ => (CompactBaseWidth() + CompactExtraWidth() + (_settings.ShowXmas ? XmasDecor.CompactTreeSpace : 0),
                   32d, 16d, (FrameworkElement)CompactView)

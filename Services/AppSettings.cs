@@ -112,6 +112,10 @@ public sealed class AppSettings
     public bool ShowClock { get; set; } = true;
     /// <summary>Açık panelde sekme şeridinin üstünde gezinen piksel Tazmanya canavarı.</summary>
     public bool ShowPet { get; set; } = true;
+    /// <summary>Oyun sekmesinde oynarken oyun alanının büyütme katı (2, 3 ya da 4); ekrana sığmazsa küçülür.</summary>
+    public int GameZoom { get; set; } = PixelGame.MaxZoom;
+    /// <summary>Oyundaki altınlar ve satın alınan eşyalar.</summary>
+    public GameSave Game { get; set; } = new();
     /// <summary>Çentiğin kenarında yılbaşı ışıkları ve sağ üstte süslü küçük bir çam ağacı.</summary>
     public bool ShowXmas { get; set; } = true;
 
@@ -233,6 +237,8 @@ public sealed class AppSettings
         if (!PrayerService.Methods.Any(m => m.Id == PrayerMethod)) PrayerMethod = 13;
         if (!CurrencyService.HomeChoices.Contains(HomeCurrency)) HomeCurrency = "";
         PetScale = Math.Clamp(PetScale, PetMinScale, PetMaxScale);
+        GameZoom = Math.Clamp(GameZoom, PixelGame.MinZoom, PixelGame.MaxZoom);
+        (Game ??= new()).Normalize();
         PomodoroFocus = Math.Clamp(PomodoroFocus, 1, 120);
         PomodoroBreak = Math.Clamp(PomodoroBreak, 1, 60);
         if (Accent != "Windows" && !Services.Accents.Names.Contains(Accent)) Accent = AccentDefault;
@@ -290,6 +296,7 @@ public sealed class AppSettings
         ShowXmas = d.ShowXmas;
         PetKind = d.PetKind;
         PetScale = d.PetScale;
+        GameZoom = d.GameZoom;
         CenterWhilePlaying = d.CenterWhilePlaying;
         PlayerStyle = d.PlayerStyle;
         WeatherEnabled = d.WeatherEnabled;
@@ -321,6 +328,7 @@ public sealed class AppSettings
         PrayerAlerts = d.PrayerAlerts;
         HomeCurrency = d.HomeCurrency;
         ColorPickHotkey = d.ColorPickHotkey;
+        // Oyundaki altın ve eşyalar sıfırlanmaz: kullanıcının emeği
         // Kısayollar sıfırlanmaz: kullanıcının emeği, tek tek silinebilir
         // Dil sıfırlanmaz: yeniden başlatma gerektirir
         // Seçilen şehir sıfırlanmaz: kullanıcıyı yeniden aratmamak için korunur
