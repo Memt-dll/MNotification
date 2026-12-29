@@ -44,10 +44,14 @@ public sealed class SettingsTests : IDisposable
     public void Gecersiz_degerler_duzeltilir()
     {
         var s = LoadJson("""
-            {"Scale":9,"PomodoroFocus":0,"PetKind":"ejderha","Shape":"kare","HomeCurrency":"XXX",
+            {"Scale":9,"GameZoom":7,"Game":{"Coins":-4,"Owned":["crown","yok","crown"],"Outfit":"armor","Hat":"crown","Knife":true},"PomodoroFocus":0,"PetKind":"ejderha","Shape":"kare","HomeCurrency":"XXX",
              "TabOrder":["weather","olmayan","weather"],"Shortcuts":null}
             """);
         Assert.Equal(AppSettings.MaxScale, s.Scale);
+        Assert.Equal(PixelGame.MaxZoom, s.GameZoom);
+        // Alınmamış eşya giyilemez
+        Assert.Equal((0, "", "crown", false), (s.Game.Coins, s.Game.Outfit, s.Game.Hat, s.Game.Knife));
+        Assert.Equal(["crown"], s.Game.Owned);
         Assert.Equal(1, s.PomodoroFocus);
         Assert.Equal(AppSettings.PetDevil, s.PetKind);
         Assert.Equal(AppSettings.ShapeNotch, s.Shape);

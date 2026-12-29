@@ -12,21 +12,21 @@ using static MNotification.Services.Loc;
 namespace MNotification;
 
 /// <summary>
-/// Oyun sekmesindeki küçük piksel platform oyunu: tilki kahraman, 3 bölüm. Ekran 240×80 piksellik bir
-/// bit eşleme olarak her karede yeniden çizilir ve 2 kat büyütülerek gösterilir. Yalnızca sekme açıkken
+/// Oyun sekmesindeki küçük piksel platform oyunu: tilki kahraman, 2 × 10 bölüm (PixelGame.Levels.cs, PixelGame.Chapter2.cs). Ekran 240×80 piksellik bir
+/// bit eşleme olarak her karede yeniden çizilir; başlıkta 2 kat, oynarken seçilen kat (2–4) büyütülerek gösterilir. Yalnızca sekme açıkken
 /// çalışır (<see cref="Active"/>). Yılbaşı açıkken (<see cref="Snowy"/>) bölümler karlı olur.
 /// Çentik penceresi odak almadığından oyun sürerken tuşlar <see cref="GameKeyHook"/> ile yakalanır; başka bir
 /// pencere öne gelince oyun duraklar ve kanca kaldırılır.
 /// </summary>
-public sealed class PixelGame
+public sealed partial class PixelGame
 {
-    private const int W = 240, H = 80, T = 8, Rows = 10, PW = 8, PH = 12;
+    private const int W = 240, H = 80, T = 8, Rows = 10, PW = 8;
     private const double Dt = 1.0 / 60;
 
-    private enum State { Title, Playing, Paused, Dying, Clear, GameOver, Won }
+    private enum State { Title, Playing, Paused, Dying, Clear, Shop, Won }
 
     private sealed record Theme(int SkyTop, int SkyBottom, int SnowSkyTop, int SnowSkyBottom,
-        int HillFar, int HillNear, int Grass, int GrassDark, int Dirt, int DirtDark, bool Night, bool Stone, int Flag);
+        int HillFar, int HillNear, int Grass, int GrassDark, int Dirt, int DirtDark, bool Night, bool Stone, int Flag, bool Lava = false);
 
     private sealed class Mob
     {
@@ -47,267 +47,6 @@ public sealed class PixelGame
         public double X, Y, Vy, Phase;
         public bool Big;
     }
-
-    // ================================================================ bölümler
-    // Her parça 10 satırdır; parçalar yan yana eklenir.
-    // # zemin  = tuğla  ? yıldız kutusu  X taş  ^ diken  o altın  g böcek  h zıpzıp  @ başlangıç  F bayrak
-
-    private static readonly string[][][] Levels =
-    {
-        new[]
-        {
-            new[]
-            {
-                "................",
-                "................",
-                "................",
-                "................",
-                "......?.=?=.....",
-                "................",
-                "............ooo.",
-                ".@..........g...",
-                "################",
-                "################",
-            },
-            new[]
-            {
-                "..............",
-                "..............",
-                "..............",
-                "..............",
-                "..............",
-                "..........X...",
-                "....o.o..XX...",
-                "........XXX.g.",
-                "####..########",
-                "####..########",
-            },
-            new[]
-            {
-                "..................",
-                "..................",
-                "..........ooo.....",
-                "..........=?==....",
-                "..................",
-                "......?...........",
-                "..................",
-                "........g...g.....",
-                "##################",
-                "##################",
-            },
-            new[]
-            {
-                "................",
-                "................",
-                "................",
-                "................",
-                "......ooo.......",
-                ".....=====......",
-                "................",
-                "................",
-                "###.........####",
-                "###.........####",
-            },
-            new[]
-            {
-                "....................",
-                "....................",
-                "....................",
-                "....................",
-                "........=?=?=.......",
-                "....................",
-                "....................",
-                "...g.......g...g....",
-                "####################",
-                "####################",
-            },
-            new[]
-            {
-                "......................",
-                "......................",
-                "................F.....",
-                "......................",
-                "..........X...........",
-                ".........XX...........",
-                "........XXX...........",
-                ".......XXXX...........",
-                "######################",
-                "######################",
-            },
-        },
-        new[]
-        {
-            new[]
-            {
-                "..............",
-                "..............",
-                "..............",
-                "..............",
-                "..............",
-                "......o.o.o...",
-                "..............",
-                ".@............",
-                "##############",
-                "##############",
-            },
-            new[]
-            {
-                "..................",
-                "..................",
-                "..................",
-                "..................",
-                "...ooo............",
-                "..................",
-                "..................",
-                "..........h.......",
-                "##....######...###",
-                "##....######...###",
-            },
-            new[]
-            {
-                "....................",
-                "....................",
-                "....................",
-                "......=?=?=.........",
-                "....................",
-                "....................",
-                "....................",
-                "...g.......^^...g...",
-                "####################",
-                "####################",
-            },
-            new[]
-            {
-                "......................",
-                "......................",
-                "......................",
-                "...........ooo........",
-                "..........XXXXX.......",
-                "......................",
-                "....XXX..........XXX..",
-                "......................",
-                "###..................#",
-                "###..................#",
-            },
-            new[]
-            {
-                "......................",
-                "......................",
-                "......................",
-                "......................",
-                "...............o......",
-                "......h.......XXX.....",
-                ".............XXXXX....",
-                "...g........XXXXXXX...",
-                "######################",
-                "######################",
-            },
-            new[]
-            {
-                "..................",
-                "..................",
-                "............F.....",
-                "..................",
-                "..................",
-                "....XXX...........",
-                "...XXXX...........",
-                "..XXXXX....h......",
-                "##################",
-                "##################",
-            },
-        },
-        new[]
-        {
-            new[]
-            {
-                "................",
-                "................",
-                "................",
-                "................",
-                "................",
-                "................",
-                "................",
-                ".@..............",
-                "################",
-                "################",
-            },
-            new[]
-            {
-                "......................",
-                "......................",
-                "......................",
-                "......................",
-                ".......o..o..o........",
-                "......XX.XX.XX........",
-                "......................",
-                "......^^^^^^^^...h....",
-                "######################",
-                "######################",
-            },
-            new[]
-            {
-                "........................",
-                "........................",
-                "........................",
-                "...............ooo......",
-                "..............=====.....",
-                "........................",
-                "........h...............",
-                "......XXXXX.............",
-                "###...XXXXX.........####",
-                "###...XXXXX.........####",
-            },
-            new[]
-            {
-                "XXXXXXXXXXXXXXXXXXXX",
-                "XXXXXXXXXXXXXXXXXXXX",
-                "....................",
-                "....................",
-                "..o.o.o.o.o.o.o.....",
-                "....................",
-                "....................",
-                "....g......g.....g..",
-                "####################",
-                "####################",
-            },
-            new[]
-            {
-                "........................",
-                "........................",
-                "........................",
-                "........................",
-                "..........?.............",
-                "........................",
-                "........................",
-                "....^^.......h....^^....",
-                "########....############",
-                "########....############",
-            },
-            new[]
-            {
-                "......................",
-                "......................",
-                "...............F......",
-                "......................",
-                "........X.............",
-                ".......XX.............",
-                "......XXX.............",
-                ".....XXXX.....g.......",
-                "######################",
-                "######################",
-            },
-        },
-    };
-
-    private static readonly Theme[] Themes =
-    {
-        // Çayır
-        new(0x4FA8EE, 0xB8E2FF, 0x7F9FC8, 0xD6E2F0, 0x6DB86A, 0x3E8A48, 0x4CC25A, 0x2E8B3E, 0xB5713A, 0x8A4F24, false, false, 0xE84855),
-        // Gün batımı tepeleri
-        new(0xE8705A, 0xFFD08A, 0xB07AA8, 0xF2C8C8, 0xA8688A, 0x7A4466, 0x5BBF4A, 0x2F8A3A, 0xA8642E, 0x7A421C, false, false, 0x3C7DE8),
-        // Gece kalesi
-        new(0x0E1230, 0x2E2860, 0x0E1230, 0x2E2860, 0x2C2852, 0x1E1A3E, 0x9A96B4, 0x4E4A66, 0x6E6A88, 0x4E4A66, true, true, 0xF2C84B),
-    };
 
     // ================================================================ çizimler
 
@@ -423,9 +162,9 @@ public sealed class PixelGame
     private readonly Grid _root;
     private readonly WriteableBitmap _bmp;
     private readonly int[] _pix = new int[W * H];
-    private readonly Border _msgBox;
+    private readonly Border _msgBox, _restartBtn;
     private readonly TextBlock _msg, _sub;
-    private readonly Run _hLevel = new(), _hCoins = new(), _hLives = new(), _hScore = new();
+    private readonly Run _hLevel = new(), _hCoins = new(), _hScore = new();
     private readonly Stopwatch _sw = Stopwatch.StartNew();
     private readonly Random _rnd = new();
     private double _last, _acc;
@@ -433,7 +172,9 @@ public sealed class PixelGame
 
     private State _state = State.Title;
     private int _stateT, _bannerT, _frame;
-    private int _level, _score, _coins, _lives = 3;
+    // _coins: bu bölümde toplanan; bölüm bitince cüzdana (GameSave.Coins) geçer, yanınca sıfırlanır
+    private int _level, _score, _levelScore, _coins;
+    private readonly Image _hShroom;
 
     private char[,] _map = new char[Rows, 1];
     private int _cols, _flagCol, _flagRow;
@@ -447,8 +188,10 @@ public sealed class PixelGame
 
     // Oyuncu
     private double _px, _py, _pvx, _pvy, _walkT;
-    private bool _onGround, _faceLeft, _jumping;
+    private bool _onGround, _faceLeft, _jumping, _leapt;
     private int _coyote, _jumpBuf;
+    private int _invuln, _stun;      // darbe alınca: yanıp sönerek dokunulmazlık, kısa süre girdi yok
+    private double _safeX, _safeFeet;  // çukura düşünce dönülecek son sağlam zemin
     // Girdi
     private bool _left, _right, _run, _jumpHeld;
 
@@ -459,13 +202,58 @@ public sealed class PixelGame
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     private IntPtr _fg; // oyun başlarken öndeki pencere: değişirse kullanıcı başka yere geçmiştir
 
+    // ================================================================ boyut
+
+    public const int MinZoom = 2, MaxZoom = 4;
+    private readonly ScaleTransform _zoom = new(1, 1);
+    private readonly TextBlock _zoomText;
+    private bool _enlarged;
+
+    /// <summary>Oyun başlatıldı: sekme ya da panel kapanana kadar (duraklatınca da) büyük gösterilir.</summary>
+    public bool Enlarged => _enlarged;
+    /// <summary><see cref="Enlarged"/> değişti: panel yeniden boyutlanmalı.</summary>
+    public event Action? EnlargedChanged;
+    /// <summary>Boyut düğmesine tıklandı.</summary>
+    public event Action? ZoomClicked;
+
+    /// <summary>Oyun alanının verilen kattaki boyutu.</summary>
+    public static Size SizeAt(int zoom) => new(W * zoom, H * zoom);
+
+    /// <summary>İstenen kat verilen alana sığmıyorsa sığan en büyük kat (en az <see cref="MinZoom"/>).</summary>
+    public static int FitZoom(int wanted, double width, double height)
+    {
+        int z = Math.Clamp(wanted, MinZoom, MaxZoom);
+        while (z > MinZoom && (W * z > width || H * z > height)) z--;
+        return z;
+    }
+
+    /// <param name="zoom">Şu an gösterilecek kat.</param>
+    /// <param name="chosen">Düğmede yazan, oynarken kullanılan kat.</param>
+    public void SetZoom(int zoom, int chosen)
+    {
+        _zoom.ScaleX = _zoom.ScaleY = zoom / 2.0; // öğeler 2 kata göre yerleştirilir
+        _zoomText.Text = chosen + "×";
+    }
+
+    private void SetEnlarged(bool on)
+    {
+        if (_enlarged == on) return;
+        _enlarged = on;
+        EnlargedChanged?.Invoke();
+    }
+
     /// <summary>Klavye odağını alacak öğe.</summary>
     public IInputElement Surface => _root;
     /// <summary>Oyun sürüyor (ya da duraklatılmış değil): panel fare dışarı çıksa da açık kalsın.</summary>
-    public bool InPlay => _state is State.Playing or State.Dying or State.Clear;
+    public bool InPlay => _state is State.Playing or State.Dying or State.Clear || _state == State.Shop && !_shopIdle;
 
-    public PixelGame(Panel host)
+    /// <param name="save">Altınlar ve eşyalar; verilmezse yalnızca bellekte tutulur.</param>
+    /// <param name="saved">Altın ya da eşyalar değişti: dosyaya yazılmalı.</param>
+    public PixelGame(Panel host, Func<GameSave>? save = null, Action? saved = null)
     {
+        var memory = new GameSave();
+        _getSave = save ?? (() => memory);
+        _saved = saved ?? (() => { });
         _bmp = new WriteableBitmap(W, H, 96, 96, PixelFormats.Bgr32, null);
         var img = new Image { Source = _bmp, Width = W * 2, Height = H * 2, Stretch = Stretch.Fill };
         RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);
@@ -475,7 +263,7 @@ public sealed class PixelGame
             Width = W * 2, Height = H * 2, Background = Brushes.Transparent, Focusable = true,
             FocusVisualStyle = null, Cursor = Cursors.Hand, ClipToBounds = true,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Clip = new RectangleGeometry(new Rect(0, 0, W * 2, H * 2), 12, 12),
+            Clip = new RectangleGeometry(new Rect(0, 0, W * 2, H * 2), 12, 12), LayoutTransform = _zoom,
         };
         _root.Children.Add(img);
 
@@ -483,8 +271,14 @@ public sealed class PixelGame
         hud.Inlines.Add(_hLevel);
         hud.Inlines.Add(new Run("   ●  ") { Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xD2, 0x3F)) });
         hud.Inlines.Add(_hCoins);
-        hud.Inlines.Add(new Run("   ♥  ") { Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x5A, 0x6E)) });
-        hud.Inlines.Add(_hLives);
+        hud.Inlines.Add(new Run("   "));
+        // Mantar simgesi: büyükken parlak, küçükken soluk
+        var shroom = new WriteableBitmap(8, 8, 96, 96, PixelFormats.Bgra32, null);
+        shroom.WritePixels(new Int32Rect(0, 0, 8, 8), ShroomSprite.SelectMany(r => r)
+            .Select(c => ShroomPal.TryGetValue(c, out int col) ? unchecked((int)0xFF000000) | col : 0).ToArray(), 32, 0);
+        _hShroom = new Image { Source = shroom, Width = 12, Height = 12, Stretch = Stretch.Fill };
+        RenderOptions.SetBitmapScalingMode(_hShroom, BitmapScalingMode.NearestNeighbor);
+        hud.Inlines.Add(new InlineUIContainer(_hShroom) { BaselineAlignment = BaselineAlignment.Center });
         hud.Inlines.Add(new Run("   "));
         hud.Inlines.Add(_hScore);
         _root.Children.Add(new Border
@@ -503,6 +297,19 @@ public sealed class PixelGame
         var stack = new StackPanel();
         stack.Children.Add(_msg);
         stack.Children.Add(_sub);
+        _restartBtn = new Border
+        {
+            Child = new TextBlock { Text = L("En baştan başla"), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White },
+            Background = new SolidColorBrush(Color.FromRgb(0xD8, 0x4A, 0x24)), CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(14, 3, 14, 4), Margin = new Thickness(0, 8, 0, 1), HorizontalAlignment = HorizontalAlignment.Center,
+            Visibility = Visibility.Collapsed,
+        };
+        _restartBtn.MouseLeftButtonDown += (_, e) =>
+        {
+            e.Handled = true;
+            Press();
+        };
+        stack.Children.Add(_restartBtn);
         _msgBox = new Border
         {
             Child = stack, Background = new SolidColorBrush(Color.FromArgb(0xC8, 0x10, 0x10, 0x1C)), CornerRadius = new CornerRadius(10),
@@ -510,12 +317,28 @@ public sealed class PixelGame
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
         _root.Children.Add(_msgBox);
+
+        // Boyut düğmesi üst ortada: panel ortadan büyüyüp küçüldüğü için tıklayınca imlecin altında kalır
+        _zoomText = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
+        var zoomBtn = new Border
+        {
+            Child = _zoomText, Background = new SolidColorBrush(Color.FromArgb(0x70, 0, 0, 0)), CornerRadius = new CornerRadius(7),
+            Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 6, 0, 0), ToolTip = L("Oyun boyutu"),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
+        };
+        zoomBtn.MouseLeftButtonDown += (_, e) =>
+        {
+            e.Handled = true; // oyunu başlatmasın
+            ZoomClicked?.Invoke();
+        };
+        _root.Children.Add(zoomBtn);
+        BuildShop();
         host.Children.Add(_root);
 
         _root.MouseLeftButtonDown += (_, e) =>
         {
             e.Handled = true;
-            Press();
+            if (_state != State.Won) Press(); // oyun bitti ekranında yalnızca düğme başlatır
         };
 
         var r = new Random(7);
@@ -559,6 +382,8 @@ public sealed class PixelGame
                 CompositionTarget.Rendering -= OnRendering;
                 ClearKeys();
                 if (_state == State.Playing) SetState(State.Paused);
+                _shopIdle = true;
+                SetEnlarged(false);
             }
             UpdateHook();
         }
@@ -583,6 +408,11 @@ public sealed class PixelGame
     {
         ClearKeys();
         if (_state == State.Playing) SetState(State.Paused);
+        else if (_state == State.Shop)
+        {
+            _shopIdle = true;
+            UpdateHook();
+        }
     }
 
     /// <summary>Pencereden gelen tuş (pencere odaktaysa); oyunun kullandığı bir tuşsa işlenir (e.Handled).</summary>
@@ -607,9 +437,18 @@ public sealed class PixelGame
                 case Key.Left or Key.A: _left = false; return true;
                 case Key.Right or Key.D: _right = false; return true;
                 case Key.LeftShift or Key.RightShift or Key.X: _run = false; return true;
-                case Key.Space or Key.Up or Key.W or Key.Z: _jumpHeld = false; return true;
-                case Key.Enter or Key.P or Key.Down or Key.S: return true;
+                case Key.Up or Key.W or Key.Z: _jumpHeld = false; return true;
+                case Key.Space or Key.Enter or Key.P or Key.Down or Key.S: return true;
                 default: return false;
+            }
+        }
+        if (_state == State.Shop && !_shopIdle)
+        {
+            switch (key)
+            {
+                case Key.Left or Key.A: MoveShopSelection(-1); return true;
+                case Key.Right or Key.D: MoveShopSelection(1); return true;
+                case Key.Space or Key.Enter: if (!repeat) UseShopSelection(); return true;
             }
         }
         switch (key)
@@ -617,7 +456,11 @@ public sealed class PixelGame
             case Key.Left or Key.A: _left = true; break;
             case Key.Right or Key.D: _right = true; break;
             case Key.LeftShift or Key.RightShift or Key.X: _run = true; break;
-            case Key.Space or Key.Up or Key.W or Key.Z:
+            case Key.Space:
+                if (repeat) break;
+                if (_state == State.Playing) Attack(); else Press();
+                break;
+            case Key.Up or Key.W or Key.Z:
                 if (_state == State.Playing)
                 {
                     if (!repeat) _jumpBuf = 7;
@@ -643,7 +486,7 @@ public sealed class PixelGame
     {
         switch (_state)
         {
-            case State.Title or State.GameOver or State.Won: NewGame(); break;
+            case State.Title or State.Won: NewGame(); break;
             case State.Paused: SetState(State.Playing); break;
         }
     }
@@ -652,12 +495,12 @@ public sealed class PixelGame
 
     private void NewGame()
     {
-        _score = _coins = 0;
-        _lives = 3;
+        _score = 0;
+        _big = false;
         _level = 0;
         LoadLevel(0);
         SetState(State.Playing);
-        Banner(L("Bölüm {0}", 1));
+        LevelBanner();
     }
 
     private void LoadLevel(int index)
@@ -672,6 +515,13 @@ public sealed class PixelGame
         _map = new char[Rows, _cols];
         _mobs.Clear();
         _bits.Clear();
+        _shrooms.Clear();
+        _shots.Clear();
+        _embers.Clear();
+        _stalactites.Clear();
+        _cooldown = _slash = 0;
+        _coins = 0;
+        _levelScore = _score;
         _flagCol = _cols - 2;
         _flagRow = 2;
         for (int r = 0; r < Rows; r++)
@@ -689,8 +539,16 @@ public sealed class PixelGame
                         _mobs.Add(new Mob
                         {
                             X = c * T, Y = (r + 1) * T - 8, Hopper = ch == 'h',
-                            Vx = ch == 'g' ? -0.45 : 0, Timer = 30 + c % 40,
+                            Vx = ch == 'g' ? -0.45 - Math.Min(index, 12) * 0.03 : 0, Timer = 30 + c % 40,
                         });
+                        ch = '.';
+                        break;
+                    case 'j':
+                        _embers.Add(new Ember { X = c * T, Y = H, Wait = 30 + c * 13 % 70 });
+                        ch = '.';
+                        break;
+                    case 'V':
+                        _stalactites.Add(new Stalactite { X = c * T, Y = r * T });
                         ch = '.';
                         break;
                     case 'F':
@@ -703,6 +561,9 @@ public sealed class PixelGame
             }
         _theme = Themes[index];
         _pvx = _pvy = 0;
+        _safeX = _px;
+        _safeFeet = _py + PH;
+        _invuln = _stun = 0;
         _onGround = _jumping = false;
         _faceLeft = false;
         _coyote = _jumpBuf = 0;
@@ -715,19 +576,21 @@ public sealed class PixelGame
         if (s == State.Playing && !InPlay) _fg = GetForegroundWindow();
         _state = s;
         UpdateHook();
+        if (s == State.Playing && _active) SetEnlarged(true);
+        _restartBtn.Visibility = s == State.Won ? Visibility.Visible : Visibility.Collapsed;
+        _msgBox.IsHitTestVisible = s == State.Won; // yalnızca düğme için
+        _shop.Visibility = s == State.Shop ? Visibility.Visible : Visibility.Collapsed;
         switch (s)
         {
             case State.Title:
-                ShowMsg(L("Tilki Koşusu"), L("Başlamak için tıkla") + "\n" + L("← → yürü · Boşluk zıpla · Shift koş · Esc kapat"));
+                ShowMsg(L("Tilki Koşusu"), L("Başlamak için tıkla") + "\n" + L("← → yürü · ↑ zıpla · Shift koş · Boşluk ateş · Esc kapat")
+                    + "\n" + L("Mantar ye: büyü ve ateş et · Altınlar bölüm sonunda dükkânda geçer"));
                 break;
             case State.Paused:
                 ShowMsg(L("Duraklatıldı"), L("Devam etmek için tıkla"));
                 break;
-            case State.GameOver:
-                ShowMsg(L("Oyun bitti"), L("Puan: {0} · Yeniden başlamak için tıkla", _score));
-                break;
             case State.Won:
-                ShowMsg(L("Tebrikler, 3 bölüm bitti!"), L("Puan: {0} · Yeniden oynamak için tıkla", _score));
+                ShowMsg(L("Tebrikler, oyun bitti!"), L("Şimdilik bu kadar. Yeni bölümleri bekleyiniz.") + "\n" + L("Puan: {0}", _score));
                 break;
             default:
                 if (_bannerT <= 0) _msgBox.Visibility = Visibility.Collapsed;
@@ -744,16 +607,24 @@ public sealed class PixelGame
         _msgBox.Visibility = Visibility.Visible;
     }
 
+    private int Chapter => _level / LevelsPerChapter + 1;
+
+    /// <summary>Bölüm adı; Chapter'ın ilk bölümünde Chapter'ın adı da görünür.</summary>
+    private void LevelBanner()
+    {
+        int n = _level % LevelsPerChapter + 1;
+        Banner(n == 1 ? L("Chapter {0}", Chapter) + " · " + (Chapter == 1 ? L("Tilki Koşusu") : L("Ateş Mağarası")) : L("Bölüm {0}", n));
+    }
+
     private void Banner(string text, int frames = 80)
     {
         ShowMsg(text, "");
         _bannerT = frames;
     }
 
+    /// <summary>Yandı: kısa animasyondan sonra bölüm baştan başlar.</summary>
     private void Die()
     {
-        if (_state != State.Playing) return;
-        _lives--;
         _pvx = 0;
         _pvy = -3.8;
         _stateT = 100;
@@ -764,7 +635,6 @@ public sealed class PixelGame
     {
         _coins++;
         _score += 100;
-        if (_coins % 50 == 0) _lives++;
     }
 
     // ================================================================ döngü
@@ -801,6 +671,9 @@ public sealed class PixelGame
                 break;
             case State.Playing:
                 UpdatePlayer(false);
+                UpdateAttacks();
+                UpdateShrooms();
+                UpdateLavaHazards();
                 UpdateMobs();
                 UpdateBits();
                 UpdateCamera();
@@ -812,30 +685,17 @@ public sealed class PixelGame
                 UpdateBits();
                 if (--_stateT <= 0)
                 {
-                    if (_lives > 0)
-                    {
-                        LoadLevel(_level);
-                        SetState(State.Playing);
-                        Banner(L("Bölüm {0}", _level + 1), 60);
-                    }
-                    else SetState(State.GameOver);
+                    _score = _levelScore;
+                    LoadLevel(_level);
+                    SetState(State.Playing);
+                    LevelBanner();
                 }
                 break;
             case State.Clear:
                 UpdatePlayer(true);
                 UpdateBits();
                 UpdateCamera();
-                if (--_stateT <= 0)
-                {
-                    if (_level < Levels.Length - 1)
-                    {
-                        _level++;
-                        LoadLevel(_level);
-                        SetState(State.Playing);
-                        Banner(L("Bölüm {0}", _level + 1));
-                    }
-                    else SetState(State.Won);
-                }
+                if (--_stateT <= 0) OpenShop();
                 break;
         }
 
@@ -858,45 +718,54 @@ public sealed class PixelGame
 
     private void UpdatePlayer(bool auto)
     {
-        bool left = !auto && _left, right = auto || _right;
-        double max = auto ? 1.0 : _run ? 2.3 : 1.5;
-        double accel = _onGround ? 0.16 : 0.1;
-        if (left && !right) { _pvx -= accel; _faceLeft = true; }
-        else if (right && !left) { _pvx += accel; _faceLeft = false; }
+        if (_invuln > 0) _invuln--;
+        bool stunned = !auto && _stun > 0;
+        if (stunned) _stun--;
+        bool left = !auto && !stunned && _left, right = auto || (!stunned && _right);
+        double max = auto ? 1.0 : _run ? 2.3 : 1.7;
+        double accel = _onGround ? 0.18 : 0.16;
+        if (left && !right) { if (_pvx > -max) _pvx = Math.Max(-max, _pvx - accel); _faceLeft = true; }
+        else if (right && !left) { if (_pvx < max) _pvx = Math.Min(max, _pvx + accel); _faceLeft = false; }
         else
         {
-            _pvx *= _onGround ? 0.78 : 0.96;
+            _pvx *= _onGround ? 0.78 : 0.88;
             if (Math.Abs(_pvx) < 0.05) _pvx = 0;
         }
         if (_pvx > max) _pvx = Math.Max(max, _pvx - 0.1);
         if (_pvx < -max) _pvx = Math.Min(-max, _pvx + 0.1);
 
-        if (_onGround) _coyote = 6; else if (_coyote > 0) _coyote--;
+        if (_onGround) _coyote = 10; else if (_coyote > 0) _coyote--;
         if (_jumpBuf > 0) _jumpBuf--;
-        if (!auto && _jumpBuf > 0 && _coyote > 0)
+        if (!auto && !stunned && _jumpBuf > 0 && _coyote > 0)
         {
-            _pvy = -4.3 - Math.Abs(_pvx) * 0.18;
+            _pvy = -4.2;
             _jumpBuf = _coyote = 0;
             _onGround = false;
-            _jumping = true;
+            _jumping = _leapt = true;
         }
         if (_pvy >= 0) _jumping = false;
-        if (_jumping && !_jumpHeld && _pvy < -1.6) _pvy = -1.6; // kısa basış = alçak zıplama
-        _pvy = Math.Min(_pvy + 0.28, 4.6);
+        if (_jumping && !_jumpHeld && _pvy < -2.4) _pvy = -2.4; // kısa basış = alçak zıplama
+        // Tepe noktasında tuş basılıyken süzülür: nereye ineceğini ayarlamaya zaman kalır
+        double gravity = _jumpHeld && !_onGround && Math.Abs(_pvy) < 0.8 ? 0.12 : 0.24;
+        _pvy = Math.Min(_pvy + gravity, 4.0);
 
         _px += _pvx;
         if (_px < 0) { _px = 0; _pvx = 0; }
         if (_px > _cols * T - PW) { _px = _cols * T - PW; _pvx = 0; }
-        CollideX(ref _px, ref _pvx, _py, PW, PH);
+        double wantX = _px, wantVx = _pvx;
+        if (CollideX(ref _px, ref _pvx, _py, PW, PH) && _leapt && !auto) ClimbLedge(wantX, wantVx);
         _py += _pvy;
+        if (_pvy < 0 && !auto) SlipPastCorner();
         int hit = CollideY(ref _py, ref _pvy, _px, PW, PH, out int hc, out int hr);
         _onGround = hit == 1;
+        if (_onGround) _leapt = false;
         if (hit == -1 && !auto) Bump(hc, hr);
 
         if (_onGround && Math.Abs(_pvx) > 0.1) _walkT += Math.Abs(_pvx);
+        if (_onGround) RememberSafeGround();
         if (auto) return;
 
-        if (_py > H + 4) { Die(); return; }
+        if (_py > H + 4 || (_theme.Lava && _py + PH > H + 2)) { Hurt(fell: true); return; }
 
         // Altın ve dikenler
         int c0 = Floor(_px / T), c1 = Floor((_px + PW - 0.001) / T);
@@ -910,9 +779,14 @@ public sealed class PixelGame
                     _map[r, c] = '.';
                     AddCoin();
                 }
-                else if (ch == '^' && Overlap(_px, _py, PW, PH, c * T + 1, r * T + 4, 6, 4))
+                else if (ch == 'm' && Overlap(_px, _py, PW, PH, c * T, r * T, 8, 8))
                 {
-                    Die();
+                    _map[r, c] = '.';
+                    EatMushroom();
+                }
+                else if (ch == '^' && Overlap(_px, _py, PW, PH, c * T + 2, r * T + 5, 4, 3))
+                {
+                    Hurt(fell: false);
                     return;
                 }
             }
@@ -922,8 +796,55 @@ public sealed class PixelGame
             _score += 500 + Math.Max(0, (Rows - 1 - Floor(_py / T))) * 100;
             _stateT = 140;
             _state = State.Clear;
-            Banner(L("Bölüm tamam!"), 120);
+            Save.Coins += _coins; // altınlar cüzdana
+            _coins = 0;
+            _saved();
+            Banner(_level % LevelsPerChapter == LevelsPerChapter - 1 ? L("Chapter {0} tamam!", Chapter) : L("Bölüm tamam!"), 120);
         }
+    }
+
+    /// <summary>Zıplarken ayak bir kenarın en çok 4 piksel altında kaldıysa üstüne çıkarır (az farkla kaçırmak düşürmesin).
+    /// Yalnızca zıplayınca: yoksa dar çukurlar yürüyerek geçilirdi.</summary>
+    private void ClimbLedge(double wantX, double wantVx)
+    {
+        const int reach = 4;
+        int row = Floor((_py + PH - 0.001) / T);
+        double top = row * T - PH;
+        if (row <= 0 || _pvy < -1 || _py - top > reach) return;
+        double x = wantX, vx = wantVx;
+        if (CollideX(ref x, ref vx, top, PW, PH)) return; // üstü kapalı: duvar
+        _px = wantX;
+        _pvx = wantVx;
+        _py = top;
+        _pvy = 0;
+    }
+
+    /// <summary>Kafa bir kutunun köşesine en çok 3 piksel değiyorsa zıplama kesilmesin, yana kaysın.</summary>
+    private void SlipPastCorner()
+    {
+        const int slip = 3;
+        int r = Floor(_py / T), c0 = Floor(_px / T), c1 = Floor((_px + PW - 0.001) / T);
+        if (c0 == c1) return;
+        bool l = Solid(c0, r), rr = Solid(c1, r);
+        if (l == rr) return;
+        double x = l ? c1 * T : c1 * T - PW;
+        if (Math.Abs(x - _px) > slip) return;
+        double test = x, v = l ? 1 : -1;
+        if (!CollideX(ref test, ref v, _py, PW, PH)) _px = x;
+    }
+
+    /// <summary>İki yanı da sağlam ve dikensiz zemindeyse burası düşünce dönülecek yer olur.</summary>
+    private void RememberSafeGround()
+    {
+        int below = Floor((_py + PH + 0.5) / T), body = below - 1;
+        if (below < 1 || below >= Rows) return;
+        for (int c = Floor(_px / T) - 1; c <= Floor((_px + PW - 0.001) / T) + 1; c++)
+        {
+            if (c < 0 || c >= _cols) continue;
+            if (!Solid(c, below) || _map[below, c] == '=' || _map[body, c] == '^') return;
+        }
+        _safeX = _px;
+        _safeFeet = _py + PH;
     }
 
     private void UpdateMobs()
@@ -951,8 +872,8 @@ public sealed class PixelGame
                     if (--m.Timer <= 0)
                     {
                         m.Vy = -3.6;
-                        m.Vx = _px < m.X ? -0.7 : 0.7;
-                        m.Timer = 55 + _rnd.Next(40);
+                        m.Vx = (_px < m.X ? -1 : 1) * (0.7 + Math.Min(_level, 12) * 0.03);
+                        m.Timer = 55 - Math.Min(_level, 10) * 3 + _rnd.Next(40);
                     }
                 }
             }
@@ -972,7 +893,7 @@ public sealed class PixelGame
 
             if (_state == State.Playing && Overlap(_px, _py, PW, PH, m.X + 1, m.Y + 1, 6, 7))
             {
-                if (_pvy > 0 && _py + PH - m.Y < 7)
+                if (_pvy > 0 && _py + PH - m.Y < 8)
                 {
                     m.Dead = true;
                     m.Timer = 30;
@@ -980,7 +901,7 @@ public sealed class PixelGame
                     _jumping = _jumpHeld;
                     _score += 200;
                 }
-                else Die();
+                else Hurt(fell: false);
             }
         }
         _mobs.RemoveAll(m => m.Dead && (m.Flipped ? m.Y > H + 16 : m.Timer <= 0));
@@ -1008,6 +929,12 @@ public sealed class PixelGame
             _map[r, c] = 'U';
             AddCoin();
             _bits.Add(new Bit { Coin = true, X = c * T + 1, Y = r * T - 8, Vy = -2.6, Life = 24 });
+            _bumpC = c; _bumpR = r; _bumpT = 8;
+        }
+        else if (ch == 'M')
+        {
+            _map[r, c] = 'U';
+            _shrooms.Add(new Shroom { X = c * T, Y = (r - 1) * T });
             _bumpC = c; _bumpR = r; _bumpT = 8;
         }
         else if (ch == '=')
@@ -1042,7 +969,7 @@ public sealed class PixelGame
     private static bool Overlap(double ax, double ay, double aw, double ah, double bx, double by, double bw, double bh) =>
         ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
 
-    private static bool IsSolid(char ch) => ch is '#' or '=' or '?' or 'U' or 'X';
+    private static bool IsSolid(char ch) => ch is '#' or '=' or '?' or 'M' or 'U' or 'X';
 
     private bool Solid(int c, int r)
     {
@@ -1101,14 +1028,15 @@ public sealed class PixelGame
     {
         int cam = (int)Math.Round(_cam);
         var th = _theme;
-        bool snow = _snowy;
+        bool snow = SnowHere;
 
         // Gökyüzü
         int top = snow ? th.SnowSkyTop : th.SkyTop, bottom = snow ? th.SnowSkyBottom : th.SkyBottom;
         for (int y = 0; y < H; y++)
             Array.Fill(_pix, Lerp(top, bottom, Math.Min(1, y / 64.0)), y * W, W);
 
-        if (th.Night)
+        if (th.Lava) { }
+        else if (th.Night)
         {
             foreach (var (sx, sy) in _stars)
             {
@@ -1143,6 +1071,12 @@ public sealed class PixelGame
             DrawHillColumn(x, 64 - ht2, th.HillNear, snow);
         }
 
+        if (th.Lava)
+        {
+            DrawCave(cam);
+            DrawLava(cam);
+        }
+
         // Kutular
         int cFrom = Math.Max(0, cam / T), cTo = Math.Min(_cols - 1, (cam + W) / T);
         for (int c = cFrom; c <= cTo; c++)
@@ -1174,7 +1108,10 @@ public sealed class PixelGame
             }
         }
 
-        if (_state != State.Title) DrawPlayer(cam);
+        if (th.Lava) DrawLavaHazards(cam);
+        DrawPowers(cam);
+        // Dokunulmazken yanıp söner
+        if (_state != State.Title && !(_state == State.Playing && _invuln > 0 && _frame / 4 % 2 == 0)) DrawPlayer(cam);
 
         foreach (var b in _bits)
         {
@@ -1222,7 +1159,7 @@ public sealed class PixelGame
                         else
                         {
                             col = n % 7 == 0 ? th.DirtDark : th.Dirt;
-                            if (open && !_snowy)
+                            if (open && !SnowHere)
                             {
                                 if (y < 2) col = th.Grass;
                                 else if (y == 2 && n % 2 == 0) col = th.GrassDark;
@@ -1230,7 +1167,7 @@ public sealed class PixelGame
                         }
                         Put(sx + x, sy + y, col);
                     }
-                if (open && _snowy) SnowCap(c, sx, sy);
+                if (open && SnowHere) SnowCap(c, sx, sy);
                 break;
 
             case '=':
@@ -1240,10 +1177,10 @@ public sealed class PixelGame
                         bool mortar = y == 3 || y == 7 || (y < 3 && x == 0) || (y > 3 && y < 7 && x == 4);
                         Put(sx + x, sy + y, mortar ? 0x5E2A10 : y == 0 || y == 4 ? 0xE08A50 : 0xC8642C);
                     }
-                if (open && _snowy) SnowCap(c, sx, sy);
+                if (open && SnowHere) SnowCap(c, sx, sy);
                 break;
 
-            case '?':
+            case '?' or 'M':
             {
                 bool lit = _frame / 20 % 3 != 0;
                 for (int y = 0; y < T; y++)
@@ -1256,7 +1193,7 @@ public sealed class PixelGame
                         int col = edge || rivet ? 0x7A4A0A : star ? (lit ? 0xFFF4C2 : 0xFFD866) : 0xF2B530;
                         Put(sx + x, sy + y, col);
                     }
-                if (open && _snowy) SnowCap(c, sx, sy);
+                if (open && SnowHere) SnowCap(c, sx, sy);
                 break;
             }
 
@@ -1268,7 +1205,7 @@ public sealed class PixelGame
                         bool rivet = (x == 1 || x == 6) && (y == 1 || y == 6);
                         Put(sx + x, sy + y, edge || rivet ? 0x4A2E1A : 0x8A5A3A);
                     }
-                if (open && _snowy) SnowCap(c, sx, sy);
+                if (open && SnowHere) SnowCap(c, sx, sy);
                 break;
 
             case 'X':
@@ -1279,7 +1216,7 @@ public sealed class PixelGame
                         if (x is 2 or 5 && y is 2 or 5) col = 0x76768C;
                         Put(sx + x, sy + y, col);
                     }
-                if (open && _snowy) SnowCap(c, sx, sy);
+                if (open && SnowHere) SnowCap(c, sx, sy);
                 break;
 
             case '^':
@@ -1290,9 +1227,13 @@ public sealed class PixelGame
                     {
                         int cx = s * 4 + 1;
                         for (int x = cx - half; x <= cx + 1 + half - 1; x++)
-                            Put(sx + x, sy + y, x <= cx ? 0xE0E4EE : 0x8A8E9C);
+                            Put(sx + x, sy + y, y == 3 ? 0xFFE3A0 : x <= cx ? 0xFF4A3D : 0x9E1424); // kırmızı: karda ve taşta da seçilir
                     }
                 }
+                break;
+
+            case 'm':
+                DrawSprite(ShroomSprite, ShroomPal, sx, sy + (_frame / 24 % 2), false, false);
                 break;
 
             case 'o':
@@ -1325,41 +1266,23 @@ public sealed class PixelGame
         FillRect(x, top, 2, groundY - top, 0xDDE2EA);
         FillRect(x + 1, top, 1, groundY - top, 0x9AA2B0);
         FillRect(x - 1, top - 3, 4, 3, 0xF2C84B);
-        int cloth = _snowy ? 0x2FA36B : _theme.Flag;
+        int cloth = SnowHere ? 0x2FA36B : _theme.Flag;
         for (int i = 0; i < 9; i++)
         {
             int len = 10 - Math.Abs(i - 4) * 2;
             int wave = (int)Math.Round(Math.Sin(_frame * 0.12 + i * 0.6));
             FillRect(x - len, top + 1 + i + 0, len, 1, cloth);
-            if (_snowy && i == 4) FillRect(x - len + 1, top + 1 + i, 2, 1, Snow);
+            if (SnowHere && i == 4) FillRect(x - len + 1, top + 1 + i, 2, 1, Snow);
             if (wave > 0) Put(x - len, top + 1 + i, Lerp(cloth, 0x000000, 0.25));
         }
         FillRect(x - 2, groundY - 2, 6, 2, 0x56566A);
     }
 
-    private void DrawPlayer(int cam)
-    {
-        int sx = (int)Math.Round(_px) - cam - 1, sy = (int)Math.Round(_py);
-        int legs = !_onGround || _state == State.Dying ? 3
-            : Math.Abs(_pvx) > 0.1 ? 1 + (int)(_walkT / 6) % 2 : 0;
-        bool flipV = _state == State.Dying && _pvy > 0;
-        if (flipV)
-        {
-            // Düşerken ters döner
-            DrawSprite(FoxLegs[legs], FoxPal, sx, sy, _faceLeft, true);
-            DrawSprite(FoxTop, FoxPal, sx, sy + 2, _faceLeft, true);
-            return;
-        }
-        DrawSprite(FoxTop, FoxPal, sx, sy, _faceLeft, false);
-        DrawSprite(FoxLegs[legs], FoxPal, sx, sy + 10, _faceLeft, false);
-        if (_snowy) DrawSprite(SantaHat, FoxPal, sx, sy - 2, _faceLeft, false);
-    }
-
     private void UpdateHud()
     {
-        Set(_hLevel, L("Bölüm {0}", $"{_level + 1}/{Levels.Length}"));
-        Set(_hCoins, _coins.ToString());
-        Set(_hLives, Math.Max(0, _lives).ToString());
+        Set(_hLevel, L("Chapter {0}", Chapter) + $" · {_level % LevelsPerChapter + 1}/{LevelsPerChapter}");
+        Set(_hCoins, (Save.Coins + _coins).ToString());
+        _hShroom.Opacity = _big ? 1 : 0.3;
         Set(_hScore, _score.ToString("D5"));
 
         static void Set(Run run, string text)
